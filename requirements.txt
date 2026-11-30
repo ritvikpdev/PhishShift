@@ -13,3 +13,4 @@ requests==2.34.2
 ruff==0.17.6
 scikit-learn==1.9.1
 scipy==1.18.1
+tldextract==5.4.0

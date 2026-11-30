@@ -88,17 +88,17 @@ def bucket_labels(buckets: list[int]) -> list[str]:
     return [f"{lo + 1}-{hi}" for lo, hi in pairwise([0, *buckets])]
 
 
-def allocate(n: int, sizes: pd.Series) -> pd.Series:
+def allocate(n: int, bucket_sizes: pd.Series) -> pd.Series:
     """Split n equally across buckets; a bucket that runs out passes its share to the others."""
-    if n > sizes.sum():
-        raise ValueError(f"asked for {n} domains, only {sizes.sum()} available")
-    alloc = pd.Series(0, index=sizes.index)
+    if n > bucket_sizes.sum():
+        raise ValueError(f"asked for {n} domains, only {bucket_sizes.sum()} available")
+    alloc = pd.Series(0, index=bucket_sizes.index)
     while (remaining := n - alloc.sum()) > 0:
-        open_ = alloc.index[alloc < sizes]
+        open_ = alloc.index[alloc < bucket_sizes]
         share, extra = divmod(remaining, len(open_))
         want = pd.Series(share, index=open_)
         want.iloc[:extra] += 1
-        alloc[open_] = np.minimum(alloc[open_] + want, sizes[open_])
+        alloc[open_] = np.minimum(alloc[open_] + want, bucket_sizes[open_])
     return alloc
 
 

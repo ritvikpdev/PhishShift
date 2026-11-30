@@ -18,6 +18,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make test` / `make lint` | pytest (offline, synthetic data) / ruff check + format check |
 | `make check-env` | Create data folders, record versions in `reports/env_check.json` |
 | `make acquire` | Download sources, run the benign feasibility test, write `reports/verification_report.md` |
+| `make skeleton` | Run every stage once on the first 16 weeks (no network); `reports/skeleton/` |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -37,7 +38,7 @@ Python 3.15 and git. Everything runs through `make`:
 |---|---|---|---|
 | 0 | Scaffold | Done | Tree, config, Makefile, base modules (config, log, datalog, net, gitrepo, runtime) |
 | 1 | Acquire and verify sources | Done | All sources downloaded; feasibility test: [report](reports/verification_report.md) |
-| 2 | Walking skeleton | | |
+| 2 | Walking skeleton | Done | `make skeleton`: every stage once on 16 weeks; [weekly table](reports/skeleton/weekly_table.md) |
 | 3 | Phishing timelines and campaigns | | |
 | 4 | Benign domain panel, label checks | | |
 | 5 | Warehouse, streams, shortcut audit | | |
@@ -54,7 +55,8 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 62 passing (about 3 s).
+Tests: 233 passing (about 5 s), including a contract test that every function in design section 5
+exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
 
@@ -80,3 +82,8 @@ log in `data/interim/benign/fetch.log`).
   (gap doubles per 503, capped at 5 s). `max_retries` raised from 5 to 8.
 - `data_log.csv` keys files by path under `data/raw` (every crawl has a file named `cluster.idx`).
 - 26 crawls instead of 25: CC-MAIN-2026-47 was published after the design was written.
+- Skeleton scaled down: step 1 benign sample (200 domains), 11 phishing a week at 1:100, layout
+  4 train / 4 reference / 8 monitored weeks.
+- Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
+  `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
+  offline suffix list.

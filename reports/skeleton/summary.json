@@ -1,0 +1,49 @@
+{
+  "weeks": [
+    202442,
+    202443,
+    202444,
+    202445,
+    202446,
+    202447,
+    202448,
+    202449,
+    202450,
+    202451,
+    202452,
+    202501,
+    202502,
+    202503,
+    202504,
+    202505
+  ],
+  "phishing_urls": 82799,
+  "benign_urls_loaded": 3780,
+  "training_rows": 1477,
+  "training_phishing": 44,
+  "threshold": 0.5923534631729126,
+  "r_val": 0.875,
+  "alarms": {
+    "s1": 0,
+    "b1": 0
+  },
+  "emerging_patterns": 0,
+  "significant_patterns": 0,
+  "budget_retrain": {
+    "label_week": 202501,
+    "eval_weeks": [
+      202502,
+      202503,
+      202504,
+      202505
+    ],
+    "labels": 200,
+    "phishing_labeled": 1,
+    "recall": {
+      "none": 0.6363636363636364,
+      "policy": 0.5454545454545454,
+      "oracle": 0.5454545454545454
+    },
+    "recall_recovered": null
+  }
+}

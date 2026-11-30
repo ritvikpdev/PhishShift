@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -42,6 +42,12 @@ reports/verification_report.md: scripts/run_01_acquire.py config.yaml $(SRC) | $
 	$(PY) -m scripts.run_01_acquire
 
 acquire: reports/verification_report.md  ## Step 1: acquire sources, feasibility test, projection
+
+# Step 2: walking skeleton (no network; uses the step 1 feasibility sample). Also the integration test.
+reports/skeleton/weekly_table.csv: scripts/run_02_skeleton.py config.yaml $(SRC) | $(VENV)/.installed
+	$(PY) -m scripts.run_02_skeleton
+
+skeleton: reports/skeleton/weekly_table.csv  ## Step 2: every stage once, 16 weeks end to end
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

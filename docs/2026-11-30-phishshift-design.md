@@ -7,7 +7,7 @@ the earlier draft and why.
 
 - [x] 0 Scaffold
 - [x] 1 Acquire and verify sources
-- [ ] 2 Walking skeleton: 16 weeks end to end
+- [x] 2 Walking skeleton: 16 weeks end to end
 - [ ] 3 Full phishing timelines and campaigns
 - [ ] 4 Full benign domain panel and static-set label checks
 - [ ] 5 Warehouse, both backgrounds and modes, shortcut audit
@@ -43,6 +43,17 @@ the earlier draft and why.
 - 2026-11-30 decisions (user-approved): OpenPhish harmonised to the snapshots nearest 00:00 and 12:00
   UTC; benign panel 2,900 domains, 50 URLs per domain, later crawls query only domains found earlier
   (about 50,000 requests); benign fetch starts in the background before step 4.
+- 2026-11-30 step 2: `make skeleton` (3.6 s; `reports/skeleton/`). Every module in section 5 exists
+  with its documented signature (tests/test_contract.py parses section 5); skeleton-path bodies are
+  real, others raise NotImplementedError naming their step. Real run: 224 harmonised snapshots (none
+  empty), 82,799 phishing URLs in 16 weeks, 3,780 benign (step 1 sample), 1:100 at 11 phishing a week,
+  4 train / 4 reference / 8 monitored weeks; S1 and B1 CUSUM: no alarms; 0 emerging patterns; random
+  200-label retrain labeled 1 phishing URL, recovery undefined (oracle gap < 0.02). Signature changes:
+  build_stream and build_stationary_run take cfg, emerging_patterns takes max_len, engineered takes
+  keywords, allocate's parameter is bucket_sizes. Added tldextract (offline suffix list). 233 tests
+  in 5 s. Open: engineered has 22 of 29 features (entropies, digit run, token stats, shared host come
+  in step 6); the skeleton's fixed-threshold FPR is about 6.5% because its validation set holds only
+  about 300 benign URLs.
 
 ---
 
@@ -470,15 +481,15 @@ fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parq
 # src/warehouse.py
 create_schema(con);  load_star_schema(con, phish, benign, cfg)
 # src/streams.py
-build_stream(con, week_key, mode, seed, view="monitored", phish_source="OpenPhish",
+build_stream(con, week_key, mode, cfg, seed, view="monitored", phish_source="OpenPhish",
              benign_source="CommonCrawl") -> DataFrame                      # view: monitored | training
-build_stationary_run(con, mode, base_seed, seed, exclude_families=()) -> dict[str, DataFrame]
+build_stationary_run(con, mode, cfg, base_seed, seed, exclude_families=()) -> dict[str, DataFrame]
     # keys: training, monitored; column synthetic_week; layout from config
 reuse_factor(stream) -> float
 risky_slice(df, scores, cutoff) -> tuple[DataFrame, DataFrame]
 novel_slice(df, novelty, cutoff) -> tuple[DataFrame, DataFrame];  drop_labels(df) -> DataFrame
 # src/features.py
-fit_bins(ref) -> dict;  engineered(df, bins) -> DataFrame
+fit_bins(ref) -> dict;  engineered(df, bins, keywords=None) -> DataFrame
 UrlVectorizer.fit/transform;  HashedNgrams.fit/transform;  transactions(df, bins, vocab) -> list[frozenset]
 # src/models.py
 train(df, kind, cfg, seed) -> TrainedModel
@@ -491,7 +502,7 @@ prevalence_precision(tpr, fpr, pi);  block_bootstrap(fn, y, s, groups, n, seed);
 # src/patterns.py
 mine_itemsets(tx, min_support, max_len);  focused_rules(tx, labels, min_class_support, max_len)
 strong_rules(rules, conf, g2);  matches_any(tx, antecedents) -> ndarray
-emerging_patterns(tx_ref, tx_now, min_support, min_count, min_growth) -> DataFrame   # includes g2, p_value
+emerging_patterns(tx_ref, tx_now, min_support, min_count, min_growth, max_len) -> DataFrame  # g2, p_value
 # src/families.py
 fit_families(X, k_grid, seed, sample) -> FamilyModel;  link_blocks(C_t, C_t1, thr);  bootstrap_ari(X, k, n, seed)
 # src/estimate.py
@@ -629,7 +640,8 @@ inject:
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
 compute: {n_jobs: -1}
-skeleton: {weeks: 16, crawls: 2, domains_per_crawl: 500}
+skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
+# skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume
 ```
 
 ## 7. Build steps (stop after each)
@@ -638,7 +650,7 @@ skeleton: {weeks: 16, crawls: 2, domains_per_crawl: 500}
 |---|---|---|
 | 0 | Tree, config, Makefile, requirements, config/log/datalog/net/gitrepo + tests; runtime logging | `make test` green |
 | 1 | Clone feeds; Tranco list; `collinfo`; one `cluster.idx`; HF/UCI downloads; feasibility test of 2 crawls x 200 panel domains via index files | `verification_report.md`: sizes, request count, wall time, URLs per domain per bucket, full-run projection of panel yield, request count and **projected reuse factor** for realistic mode in both backgrounds |
-| 2 | **Walking skeleton:** the first 16 weeks of OpenPhish, 2 crawls x 500 domains, minimal versions of every stage (canonicalize, exact dedupe, warehouse, both stream views, realistic stream, LR, S1 + B1, CUSUM, one emerging-pattern run, one random-budget retrain), end to end with one `make skeleton` | One command produces a weekly table with recall, S1, B1, CUSUM and alarms for weeks 9 to 16; every module exists with its final signature (simple bodies allowed) |
+| 2 | **Walking skeleton:** the first 16 weeks of OpenPhish, 2 crawls x 200 domains (step 1 sample), 1:100 at 11 phishing per week, layout 4 train / 4 reference / 8 monitored, minimal versions of every stage (canonicalize, exact dedupe, warehouse, both stream views, realistic stream, LR, S1 + B1, CUSUM, one emerging-pattern run, one random-budget retrain), end to end with one `make skeleton` | One command produces a weekly table with recall, S1, B1, CUSUM and alarms for weeks 9 to 16; every module exists with its final signature (simple bodies allowed) |
 | 3 | Full timelines (OpenPhish harmonised to 12 h snapshots, Phishing.Database), cap change, campaigns with chaining guard, subsample | Cap-change date; kept snapshots and empty slots per week; weekly unique URLs vs each mode's `phish_per_week` (stop and ask if `dev` cannot be met); weekly counts; no campaign spans two weeks; largest-campaign report (none above `max_campaign_share`); Phishing.Database usable-week count |
 | 4 | Full benign panel from index files (fetched in the background since step 1), domain groups; HF/UCI label checks (dataset card + Tranco top-1k share) | URLs per crawl, per bucket and per group; measured reuse factor at or below `max_reuse` in both backgrounds (else stop and ask); both label conventions stored as 1 = phishing |
 | 5 | Star schema, both views, both modes, both backgrounds; shortcut audit on `audit.features` | Every week builds in both modes; stationary runs build; tests show no campaign and no benign domain in both training and monitored views; audit ROC-AUC within [0.50, 0.70] |
