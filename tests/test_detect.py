@@ -98,3 +98,9 @@ def test_lead_time_finds_a_lagged_relation():
     out = detect.lead_time(sig, drop, max_lag=3, block=4, n_perm=200, seed=0).set_index("lag")
     assert out.loc[2, "rho"] > 0.8 and out.loc[2, "p_perm"] < 0.01
     assert abs(out.loc[0, "rho"]) < 0.4
+
+
+def test_z_table_ignores_text_columns():
+    t = _signal_table().assign(run_id="r", background="chronological")
+    z = detect.z_table(t, list(range(12)), "week")
+    assert "z_whole_anchor_s1" in z.columns and not any("run_id" in c for c in z.columns)

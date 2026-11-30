@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -84,6 +84,12 @@ reports/signals.md: scripts/run_08_signals.py config.yaml src/radar.py src/model
 	$(PY) -m scripts.run_08_signals
 
 signals: reports/signals.md  ## Step 8: signal table for every week (chronological + stationary)
+
+# Step 9: threshold calibration on null runs, real drift, lead time
+reports/detection.md: scripts/run_09_detection.py config.yaml src/detect.py src/experiment.py src/radar.py reports/signals.md reports/decay.md | $(VENV)/.installed
+	$(PY) -m scripts.run_09_detection
+
+detection: reports/detection.md  ## Step 9: calibrated thresholds, real-drift alarms, lead time
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

@@ -1,0 +1,116 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "thresholds": [
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "LF",
+      "rule": "cusum",
+      "threshold": 1.5078125,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 1.8
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:b1",
+      "rule": "cusum",
+      "threshold": 2.7265625,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 0.3
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:b2",
+      "rule": "cusum",
+      "threshold": 4.4140625,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 0.1
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:b3",
+      "rule": "cusum",
+      "threshold": 2.2734375,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 1.0
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:s1",
+      "rule": "cusum",
+      "threshold": 3.9296875,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 1.2
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:s2",
+      "rule": "cusum",
+      "threshold": 2.0546875,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 1.3
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "baseline:s3",
+      "rule": "cusum",
+      "threshold": 2.9296875,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 0.4
+    }
+  ],
+  "real_drift_alarms": {
+    "LF": 14,
+    "LF+E1": 0,
+    "baseline:b1": 38,
+    "baseline:b2": 1,
+    "baseline:b3": 12,
+    "baseline:s1": 4,
+    "baseline:s2": 0,
+    "baseline:s3": 12
+  },
+  "first_alarm_week": {
+    "LF": 202515,
+    "LF+E1": null,
+    "baseline:b1": 202519,
+    "baseline:b2": 202523,
+    "baseline:b3": 202513,
+    "baseline:s1": 202523,
+    "baseline:s2": null,
+    "baseline:s3": 202523
+  },
+  "cap": 1
+}

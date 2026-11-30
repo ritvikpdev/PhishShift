@@ -97,13 +97,17 @@ def calibrate_h(
 LF_SIGNALS = ("s1", "s2", "s3", "s4", "d1")
 LF_SLICES = ("risky", "novel")
 BASELINES = ("b1", "b2", "b3", "s1", "s2", "s3")
+SIGNAL_COLUMNS = ("s1", "s2", "s3", "s4", "d1", "e1", "b1", "b2", "b3")
 
 
 def z_table(signal_table: pd.DataFrame, ref_weeks: list, week_col: str) -> pd.DataFrame:
     """Wide z-scores per week: column `z_<slice>_<reference>_<signal>` for every signal, using a
     null (mean, sd) fitted on `ref_weeks` only; plus `e1` and `e1_drop` (reference-mean E1 minus
     this week's whole-stream E1)."""
-    wide = signal_table.pivot_table(index=week_col, columns=["slice", "reference"], dropna=False)
+    values = [c for c in SIGNAL_COLUMNS if c in signal_table.columns]
+    wide = signal_table.pivot_table(
+        index=week_col, columns=["slice", "reference"], values=values, dropna=False
+    )
     wide.columns = [f"{sl}_{rf}_{sig}" for sig, sl, rf in wide.columns]
     ref = wide.loc[wide.index.isin(ref_weeks)]
     null = fit_null(ref)

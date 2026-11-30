@@ -14,7 +14,7 @@ the earlier draft and why.
 - [x] 6 Features, models, calibration, decay curve (H1)
 - [x] 7 Rules and attack families
 - [x] 8 All signals on slices and references
-- [ ] 9 Null, threshold calibration, tiers, real drift, lead time
+- [x] 9 Null, threshold calibration, tiers, real drift, lead time
 - [ ] 10 Core injection grid (headline, H2)
 - [ ] 11 Canary and FUSED tier, stress grid (H3)
 - [ ] 12 Explanation (H4 part 1)
@@ -112,6 +112,15 @@ the earlier draft and why.
   anchor only. Make targets now depend on their own modules, not all of src/. Open: S2 is 0 on the
   provisional chronological data (rules such as SUBDOMAINS=0 -> benign cover every URL before the
   subdomain fix); re-read on the panel.
+- 2026-11-30 step 9: `make detection` (156 s; `reports/detection.md`; thresholds, real-drift alarms
+  and lead time in data/processed/results/). `src/experiment.py` (train once per base seed, fit the
+  reference, signal tables via UrlCache). Thresholds for (realistic, logreg) calibrated on 10
+  stationary null seeds to 1 alarm per 26 weeks: LF h = 1.51; baselines 2.05 to 4.41. Check seeds:
+  0.1 to 1.8 alarms per 26 weeks (LF 1.8 is above the cap: 10 x 26 null weeks give a noisy
+  threshold). Real drift (chronological): LF 14 alarms (first 2025-W15), B1 38, LF+E1 0 (E1 hardly
+  moves, as stated in 4.3). Lead time: B1 tracks the recall drop (rho 0.80 at lag 0, p 0.001); LF
+  does not. All provisional. Open: consider more null seeds for the final run if LF's check rate
+  stays above the cap.
 
 ---
 
@@ -629,6 +638,10 @@ z_table(signal_table, ref_weeks, week_col) -> DataFrame   # wide z per slice/ref
 detector_series(z, detector) -> Series   # LF | baseline:<sig> (ablations lf:<variant> in step 10)
 tier_alarms(signals_df, tier, thresholds, cfg) -> Series            # LF | LF+E1 | FUSED | baseline:<name>
 lead_time(sig, drop, max_lag, block, n_perm, seed) -> DataFrame
+# src/experiment.py (stationary experiments)
+prepare(con, cfg, mode, kind, base_seed, exclude_families=()) -> Setup   # train once, fit reference
+later_weeks(monitored, setup) -> DataFrame;  run_table(setup, cache, later) -> DataFrame
+z_of(setup, table) -> DataFrame   # null from the reference weeks; monitored weeks only
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
 paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p
