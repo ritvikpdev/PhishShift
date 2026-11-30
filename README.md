@@ -59,7 +59,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 238 passing (about 5 s), including a contract test that every function in design section 5
+Tests: 240 passing (about 6 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
@@ -76,8 +76,10 @@ exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 **Decided 2026-11-30:** OpenPhish is thinned to the snapshots nearest 00:00 and 12:00 UTC for the
 whole window. The benign panel is 2,900 domains x 50 URLs, and later crawls query only domains found
-earlier (about 50,000 requests). That fetch runs in the background: `make fetch-benign` (resumable;
-log in `data/interim/benign/fetch.log`).
+earlier. That fetch runs in the background: `make fetch-benign` (resumable; log in
+`data/interim/benign/fetch.log`). For the 3-day deadline, 9 evenly spaced crawls are fetched first,
+coarse to fine (Oct 2024, Nov 2026, Oct 2025, Apr 2025, May 2026, Jan 2025, Jul 2025, Feb 2026,
+Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then H4, then H3.
 
 ## Deviations from the design
 

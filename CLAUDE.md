@@ -35,6 +35,12 @@ Always report LF results on their own before any result that uses canary labels.
    and any deviation from the design. Wait for the human before the next step.
 7. If the design is ambiguous or wrong, ask. Do not silently redesign.
 
+**Deadline sprint (agreed 2026-11-30; final results due 2026-12-03):** build steps back to back
+instead of waiting after each one. Every step is still tested, logged and committed separately,
+and the user reviews the commits. Still stop and ask for design questions, failures, or anything
+that would change results. Priority: H1 + H2 final on the planned crawls; H4, then H3, only if
+time allows. Chronological runs use 100 phishing a week (1:100) to keep benign reuse within cap.
+
 ## Hard rules
 
 **Safety**

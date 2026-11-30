@@ -280,7 +280,10 @@ def _source_fixture(cfg, monkeypatch, tmp_path):
     cfg["study"] = {"start": date(2024, 10, 1), "end": date(2024, 12, 31)}
     cfg["verify"] = {"feasibility_domains": 8, "feasibility_crawls": 2}
     cfg["benign"].update(
-        panel_tranco_date=date(2024, 10, 1), rank_buckets=[20, 40], train_domain_share=0.25
+        panel_tranco_date=date(2024, 10, 1),
+        rank_buckets=[20, 40],
+        train_domain_share=0.25,
+        planned_crawls=3,
     )
     panel = benign.sample_panel(tranco, 8, [20, 40], cfg["seed"])
     feas = tmp_path / "interim" / "feasibility"
@@ -331,3 +334,10 @@ def test_unknown_source_raises(cfg, monkeypatch, tmp_path):
     cfg["benign"]["source"] = "synthetic"
     with pytest.raises(ValueError, match="benign.source"):
         benign.load_benign_pool(cfg)
+
+
+def test_spread_order_covers_window_coarse_to_fine():
+    order = benign.spread_order(26, 9)
+    assert order[:9] == [0, 25, 12, 6, 19, 3, 9, 16, 22]
+    assert sorted(order) == list(range(26))  # every crawl eventually
+    assert benign.spread_order(3, 9)[:3] == [0, 2, 1]

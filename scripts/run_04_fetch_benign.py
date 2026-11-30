@@ -26,9 +26,10 @@ def main() -> None:
         panel["benign_group"] = benign.assign_groups(panel, b["train_domain_share"], cfg["seed"])
         out.mkdir(parents=True, exist_ok=True)
         panel.to_parquet(out / "panel.parquet", index=False)
-        summary = benign.fetch_pool(
-            list(crawls["crawl_id"]), panel, cfg, seed=cfg["seed"], out_dir=out / "urls"
-        )
+        order = benign.spread_order(len(crawls), b["planned_crawls"])
+        crawl_ids = list(crawls["crawl_id"].iloc[order])
+        log.info("fetch order: %s", crawl_ids)
+        summary = benign.fetch_pool(crawl_ids, panel, cfg, seed=cfg["seed"], out_dir=out / "urls")
         summary.to_csv(out / "fetch_summary.csv", index=False)
         log.info("done: %d crawls, %d URLs", len(summary), summary["urls"].sum())
 

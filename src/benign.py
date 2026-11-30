@@ -342,17 +342,21 @@ def load_benign_pool(cfg: dict) -> pd.DataFrame:
 
 
 def benign_provenance(pool: pd.DataFrame, cfg: dict) -> dict:
-    """What a result's benign side rests on. `status` is "final" only when `source` is the full
-    panel and every crawl of the window is present; otherwise "provisional"."""
-    n_window = len(crawls_in_window(load_collinfo(cfg), cfg["study"]["start"], cfg["study"]["end"]))
+    """What a result's benign side rests on. `status` is "final" only when `source` is the panel
+    and all `benign.planned_crawls` planned crawls are present; otherwise "provisional"."""
+    window = crawls_in_window(load_collinfo(cfg), cfg["study"]["start"], cfg["study"]["end"])
+    n_window = len(window)
+    planned = window["crawl_id"].iloc[spread_order(n_window, cfg["benign"]["planned_crawls"])]
+    planned = set(planned.iloc[: cfg["benign"]["planned_crawls"]])
     crawls = sorted(pool["crawl_id"].unique())
-    complete = cfg["benign"]["source"] == "panel" and len(crawls) == n_window
+    complete = cfg["benign"]["source"] == "panel" and planned <= set(crawls)
     return {
         "source": cfg["benign"]["source"],
         "status": "final" if complete else "provisional",
         "crawls": crawls,
         "n_crawls": len(crawls),
         "n_crawls_window": n_window,
+        "planned_missing": sorted(planned - set(crawls)),
         "midpoint_span": [
             str(pool["crawl_midpoint"].min().date()),
             str(pool["crawl_midpoint"].max().date()),
@@ -362,3 +366,19 @@ def benign_provenance(pool: pd.DataFrame, cfg: dict) -> dict:
         "eval_urls": int((pool["benign_group"] == "eval").sum()),
         "train_urls": int((pool["benign_group"] == "train").sum()),
     }
+
+
+def spread_order(n_crawls: int, n_planned: int) -> list[int]:
+    """Indices of `n_planned` evenly spaced crawls (first and last included), ordered coarse to
+    fine (ends, middle, quarters, ...), so any prefix covers the whole window. Then every other
+    crawl in date order, for when time allows."""
+    picks = sorted(set(np.rint(np.linspace(0, n_crawls - 1, n_planned)).astype(int).tolist()))
+    order, queue = [picks[0], picks[-1]], [(picks[0], picks[-1])]
+    while queue:
+        lo, hi = queue.pop(0)
+        inner = [p for p in picks if lo < p < hi]
+        if inner:
+            mid = min(inner, key=lambda p: abs(p - (lo + hi) / 2))
+            order.append(mid)
+            queue += [(lo, mid), (mid, hi)]
+    return order + [i for i in range(n_crawls) if i not in set(order)]
