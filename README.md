@@ -33,6 +33,39 @@ Python 3.15 and git. Everything runs through `make`:
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
 
+## Running on another machine
+
+Code comes from GitHub; data does not. `data/` is git-ignored on purpose: it holds real phishing URL
+lists (never committed, especially to a public repository) and grows to several GB.
+
+1. Get the code and environment (Python 3.15 and git required):
+   ```bash
+   git clone https://github.com/ritvikpdev/PhishShift.git && cd PhishShift
+   git checkout build
+   make venv && make test
+   ```
+2. Bring the data, by one of three routes:
+
+   | Goal | What to copy from the old machine | Size |
+   |---|---|---|
+   | **Rerun the analysis** (recommended, after the benign download finishes) | `data/raw/git`, `data/raw/tranco`, `data/raw/huggingface`, `data/raw/uci`, `data/raw/commoncrawl/collinfo.json`, `data/raw/data_log.csv`, `data/interim/benign/`; everything else is rebuilt from these | ~300-400 MB |
+   | Continue the Common Crawl download there | the above plus `data/interim/http_cache/` and `data/raw/commoncrawl/` (the fetch resumes where it stopped) | ~1-8 GB |
+   | Start from zero | nothing: `make acquire` (~30 min), then `make fetch-benign` (~2 days) | - |
+
+   Pack on the old machine, copy the file by external drive, AirDrop or a private cloud folder (not
+   GitHub), and unpack inside the cloned folder:
+   ```bash
+   # old machine, in the project folder
+   tar -czf phishshift-data.tgz data/raw/git data/raw/tranco data/raw/huggingface data/raw/uci \
+       data/raw/commoncrawl/collinfo.json data/raw/data_log.csv data/interim/benign
+   # new machine, in the cloned project folder
+   tar -xzf phishshift-data.tgz
+   ```
+3. Rebuild and run: `make check-env`, then the step targets in order (`make timelines`, `make benign`,
+   `make warehouse`, `make models`, `make families`, `make signals`, `make detection`, `make grid`,
+   `make stress`). `data/raw/data_log.csv` records a sha256 fingerprint of every raw file, so a copied
+   file can be checked against it.
+
 ## Ground rules
 
 - `data/` is git-ignored: URL lists are never committed. `data/raw/` is immutable, and every download
