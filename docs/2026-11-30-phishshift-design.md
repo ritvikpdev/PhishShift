@@ -1,0 +1,681 @@
+# PhishShift Design
+
+Self-contained design for a new repository. Read with `CLAUDE.md`. Section 10 lists what changed from
+the earlier draft and why.
+
+## Progress
+
+- [x] 0 Scaffold
+- [ ] 1 Acquire and verify sources
+- [ ] 2 Walking skeleton: 16 weeks end to end
+- [ ] 3 Full phishing timelines and campaigns
+- [ ] 4 Full benign domain panel and static-set label checks
+- [ ] 5 Warehouse, both backgrounds and modes, shortcut audit
+- [ ] 6 Features, models, calibration, decay curve (H1)
+- [ ] 7 Rules and attack families
+- [ ] 8 All signals on slices and references
+- [ ] 9 Null, threshold calibration, tiers, real drift, lead time
+- [ ] 10 Core injection grid (headline, H2)
+- [ ] 11 Canary and FUSED tier, stress grid (H3)
+- [ ] 12 Explanation (H4 part 1)
+- [ ] 13 Action: labeling budget, policies (H4 part 2)
+- [ ] 14 Confirmation, replication, sensitivity
+- [ ] 15 Optional registry enrichment
+- [ ] 16 Results freeze and demo
+- [ ] 17 Reproducibility pass
+
+## Build log
+
+`YYYY-MM-DD step N: what was done; open issues.`
+
+- 2026-11-30 step 0: tree, config.yaml (mirrors section 6, sync-tested), Makefile, pinned requirements on
+  Python 3.15 (only interpreter installed; user approved), config/log/datalog/net/gitrepo/runtime + 34
+  tests (1.8 s). Signature change: `net.get` adds `backoff_base`, `allowed_hosts`, `max_redirects`
+  (host allowlist enforces the no-phishing-host rule). Added `src/runtime.py`, `paths.runtime`,
+  `network.max_redirects`, `network.allowed_hosts`. Open: none.
+
+---
+
+## 0. Headline question and hypotheses (fixed before running experiments)
+
+**Headline:** in realistic traffic (1 phishing : 100 benign), does the label-free detector (LF) catch
+injected phishing drift earlier than standard baselines, at the same false-alarm rate?
+
+| Id | Hypothesis | Test | Supported if |
+|---|---|---|---|
+| H1 | A classifier trained once decays measurably | Chronological stream. Recall at the model's fixed threshold (set on validation at 1% FPR) vs weeks since training. Recall at 1% FPR with a per-week threshold is reported alongside as the ranking view | The 95% block-bootstrap CI of (validation recall minus last-quarter recall) is above 0 |
+| H2 (headline) | LF detects injected drift sooner than each baseline at a matched false-alarm rate | Core grid on the stationary background, paired by (family, type, rate, seed). Statistic: mean **censored delay** (section 4.8), baseline minus LF | For every baseline, the family-cluster bootstrap 95% CI of the difference is above 0 after Holm adjustment across baselines |
+| H3 | Canary labels add detection beyond LF on slow drift | Stress grid: FUSED vs LF, both at the matched false-alarm rate | FUSED mean censored delay on `slow` is lower than LF's (family-cluster CI above 0), FUSED meets the false-alarm cap on held-out null seeds, and FUSED alarms no more often than LF on the `benign` shift |
+| H4 | Explanations and targeted labels are useful | Theme recovery (section 4.6) on step injections; recall recovered per label (section 4.7) | A theme recovers the injected family in at least 80% of step runs at rates of 10% and above; novelty or pattern strategy beats both random and uncertainty at a 200-label budget (paired bootstrap CI above 0) |
+
+All four are reported whatever the outcome. A failed hypothesis is a result, not a bug.
+
+**Fair comparison rule (matched false-alarm rate):**
+1. For each (mode, model), build `calib_seeds` stationary null runs (section 2.5): real URLs, real
+   week-to-week sampling noise, no drift and no injection.
+2. For every detector, set its threshold (CUSUM `h`, or `tau` for plain-threshold variants) to the smallest
+   value whose mean alarm count over those runs is at most 1 per 26 monitored weeks.
+3. Check the cap on `check_seeds`, a second set of null runs not used for calibration. Report both counts.
+4. Only then inject and compare, on injection seeds disjoint from both sets.
+
+No labels are used to set LF or baseline thresholds. Alarms on the real chronological stream are reported
+as **real-drift alarms**, not false alarms, because that stream contains real drift (H1).
+
+## 1. Weekly loop and detector tiers
+
+```
+stream(w) -> model scores -> slices: risky (top q_r by score) | novel (top q_n by novelty) | whole
+  -> label-free signals per slice: S1 JS, S2 orphan, S3 novelty, S4 slice share, D1 model-aware drift,
+     E1 est. recall
+  -> baselines on the whole stream: B1 uncertainty, B2 score shift, B3 PSI, single-signal S1/S2/S3
+  -> drift score per (slice, reference); LF drift = max over risky/novel x anchor/recent -> CUSUM
+  -> canary: 50 stratified labels (recall estimate) + 50 blind-spot labels (C1) -> canary CUSUM
+  -> alarm (tier below) -> explain (emerging patterns on slices, FDR, themes) -> act (budget) -> retrain
+  -> labels for week w arrive at w + delay (canary labels arrive in week w)
+```
+
+| Tier | Uses labels? | Alarm rule | Role |
+|---|---|---|---|
+| **LF** | No | CUSUM on the LF drift score | Headline detector |
+| **LF+E1** | No | LF AND (E1 drop > d) | Specificity variant; expected to lose power at low rates (section 4.3, E1) |
+| **FUSED** | Canary only | LF alarm OR canary alarm, thresholds calibrated jointly (section 4.5) | Production-style; tests H3 |
+| **Baselines** | No | B1, B2, B3, and S1, S2, S3 on the whole stream against the anchor only, each with its own CUSUM | Comparison (6 baselines) |
+
+Results always report LF on its own first, so the label-free claim never depends on canary labels.
+
+## 2. Data
+
+### 2.1 Sources (facts below were verified on Nov 5, 2026)
+| Source | Use | Facts |
+|---|---|---|
+| OpenPhish `github.com/openphish/public_feed`, file `feed.txt` | Main phishing stream | 12,123 commits, 2024-10-12 to 2026-11-05, about every 2 h; snapshot cap changed from 500 to 300 URLs (find the date); about 2,000 unique URLs per week; full clone is about 15 MB |
+| Phishing.Database `github.com/Phishing-Database/Phishing.Database` | Replication stream only | 2024-12-18 to 2026-10-02 with gaps. Use only the files listing newly added links within the last hour (a top-level `NEW-last-hour` file until 2025-12-23, then a file inside a `NEW-last-hour` folder; locate both). Avoid the `NEW-today` history (up to 4.4 GB) |
+| Common Crawl index files on `data.commoncrawl.org` | Benign URLs | 25 crawls in the window (CC-MAIN-2024-42 to 2026-43). Do **not** use the `index.commoncrawl.org` query API: it is overloaded (8 s median, frequent 504 errors). The static `collinfo.json` on that host is fetched once and cached |
+| Tranco top-1M list (`tranco-list.eu/api/lists/date/YYYYMMDD`) | Benign domain panel (sampled once) | Lists exist for both window ends |
+| HuggingFace `Mitake/PhishingURLsANDBenignURLs` (`PhishBenignDataset.csv`) | Sensitivity and the `benign` shift injection | 886,181 rows; label meaning unconfirmed |
+| UCI PhiUSIIL (dataset 967) | Sensitivity only | 235,795 rows; likely 1 = legitimate (opposite of ours); confirm |
+
+**Why Phishing.Database is not merged into the main stream:** it covers only part of the window and has
+gaps. Merging it would change the stream's composition over time, which looks like drift. It is used only
+as an independent replication, on weeks with at least 300 unique new URLs, with its own 8-week training
+window.
+
+### 2.2 Phishing timeline
+- Walk `git log --reverse` of the feed file. Read each version with one `git cat-file --batch` process.
+  Record `first_seen`, `last_seen`, `n_snapshots` per URL.
+- Canonicalize: strip; reject unparsable input or missing host; lowercase scheme and host; drop `www.`;
+  drop `:80` for http and `:443` for https; percent-decode unreserved characters only.
+- Exact dedupe on the canonical form. Near-duplicates: MinHash (char 4-gram shingles, 128 permutations)
+  + LSH. An LSH candidate pair becomes an edge only if its MinHash-estimated Jaccard is at least 0.85
+  (banding alone admits false candidates). Connected components form campaigns. Lock each campaign to its
+  earliest week.
+- **Chaining guard:** connected components can chain into giant campaigns, which would backdate months of
+  URLs to one week. Report the largest campaigns (size, share of all phishing, weeks spanned before
+  locking). If any campaign holds more than `max_campaign_share` of all phishing URLs, stop and ask.
+- Weeks are ISO, Monday start, UTC. The study window runs 2024-10-14 to 2026-11-01 (about 107 weeks).
+- Per-week fixed subsample, so the feed's cap change cannot look like drift.
+
+### 2.3 Benign domain panel (Common Crawl index files)
+- **Fixed panel:** sample `panel_domains` once, from the Tranco list dated `panel_tranco_date`, stratified
+  across rank buckets (top 1k, 1k-10k, 10k-100k, 100k-1M). The same panel is used for every crawl.
+  (Re-sampling domains per crawl would replace the benign domain set every ~4 weeks, a pure sampling
+  artifact that every detector would see as drift.) Domains that vanish from later crawls simply yield
+  fewer URLs; log the yield per crawl and bucket.
+- **Domain groups:** each panel domain is assigned once, by a seeded hash stratified by rank bucket, to
+  the `train` group (`train_domain_share`) or the `eval` group. This is the benign counterpart of phishing
+  campaigns: models never train on a benign domain they are evaluated on.
+- For each crawl, download `cc-index/collections/{crawl}/indexes/cluster.idx`. For each panel domain,
+  binary-search its SURT prefix (for example `com,example)/`) to find the index block(s). Fetch each
+  block with an HTTP Range request on `cdx-NNNNN.gz` (offset and length come from `cluster.idx`),
+  decompress, and keep lines matching the prefix with status 200 and mime `text/html`. Prefer URLs with a
+  non-root path or a query. Keep up to `urls_per_domain` per domain per crawl. Cache blocks; make the
+  process resumable.
+- Each benign URL is assigned to its earliest crawl only. Drop benign domains whose identity ever appears
+  as a phishing identity (shared-hosting platforms are keyed by full host).
+
+### 2.4 Weekly streams (chronological background)
+- **Two modes:**
+  `realistic` = 200 phishing per week at 100 benign : 1 phishing (20,000 benign). This is the headline mode.
+  `dev` = 1,500 phishing per week at 5 : 1. Used for fast iteration and as a confirmation run.
+- Realistic mode uses 200 phishing per week (not 100) so weekly recall has usable confidence intervals.
+- **Two views per week, same phishing URLs:**
+  - **Monitored stream:** benign from `eval`-group domains. Detectors read it; models are evaluated on it.
+  - **Training supply:** benign from `train`-group domains. Models train on it.
+- **Benign blend:** each week's benign URLs are drawn from the two nearest crawls, weighted by date
+  distance. Within a run, draw without replacement across weeks until the crawl-pair pool is exhausted,
+  then cycle so every URL's use count differs by at most 1.
+- **Reuse factor** = benign draws in a run's reference and monitored weeks / unique benign URLs drawn.
+  Report it per mode and background. If it exceeds `max_reuse`, stop and ask (options: larger panel,
+  more URLs per domain, fewer benign per week).
+- **Training set size:** training-supply benign is sampled without duplicates. If the `train`-group pool
+  is smaller than the mode's ratio requires, use all of it and log the achieved ratio (models use
+  `class_weight: balanced`; calibrated probabilities are prior-corrected, section 4.1).
+- **Run layout:** weeks 1-8 train (their monitored stream, unlabeled, is the **anchor**), weeks 9-20 are
+  the **reference** (null estimation only), weeks 21 onward are monitored.
+
+### 2.5 Stationary background (controlled injection experiments only)
+Purpose: a stream with real URLs and real week-to-week sampling noise but no temporal drift, so false
+alarms are well defined and the injection is the only change. Used for threshold calibration and the core,
+stress and two of the three confirm runs. Real drift is studied on the chronological stream (H1, lead
+time, policies, the chronological confirm run).
+
+- Layout: `train_weeks` + `ref_weeks` + `monitor_weeks` synthetic weeks (8 + 12 + 26 = 46).
+- **Phishing:** every campaign in the study window (minus excluded families) is assigned whole to one
+  synthetic week, uniformly at random with `seed`. Each week is then subsampled to the mode's count.
+  No campaign appears in two weeks.
+- **Benign:** both views as in 2.4 (`train` group for the training supply, `eval` group for the
+  monitored stream), pooled over all crawls, drawn without replacement until exhausted.
+- **Seeds:** the training weeks are fixed by a base seed per (mode, model, excluded family), so each
+  family still needs one retrain. Calibration, check and injection seeds re-sample only the reference and
+  monitored weeks from the remaining pool.
+- **Excluded families:** for an injection run, the family is removed from the whole pool (training,
+  anchor, reference and monitored weeks) and appears only through injection.
+
+## 3. Data model (DuckDB star schema)
+
+```sql
+CREATE TABLE dim_source (source_key SMALLINT PRIMARY KEY, source_name VARCHAR, class_kind VARCHAR,
+  collection_method VARCHAR);
+CREATE TABLE dim_week (week_key INTEGER PRIMARY KEY, week_start DATE, study_week INTEGER,
+  quarter VARCHAR, crawl_a VARCHAR, crawl_b VARCHAR, blend_weight_a DOUBLE);
+CREATE TABLE dim_domain (domain_key BIGINT PRIMARY KEY, registered_domain VARCHAR, tld VARCHAR,
+  domain_identity VARCHAR, is_shared_host BOOLEAN, tranco_rank_bucket VARCHAR, benign_group VARCHAR,
+  creation_date DATE, first_cert_date DATE, enrichment_status VARCHAR);
+CREATE TABLE dim_url (url_key BIGINT PRIMARY KEY, url_canonical VARCHAR UNIQUE, scheme VARCHAR,
+  subdomain VARCHAR, path VARCHAR, query VARCHAR, fragment VARCHAR, port INTEGER, url_length INTEGER);
+CREATE TABLE dim_campaign (campaign_key BIGINT PRIMARY KEY, n_urls INTEGER, earliest_week_key INTEGER,
+  weeks_spanned INTEGER, family_id INTEGER);
+CREATE TABLE fact_url_observation (obs_id BIGINT PRIMARY KEY, url_key BIGINT, domain_key BIGINT,
+  week_key INTEGER, source_key SMALLINT, campaign_key BIGINT, label TINYINT, first_seen TIMESTAMP,
+  last_seen TIMESTAMP, n_snapshots INTEGER, crawl_id VARCHAR);
+CREATE TABLE canary_labels (run_id VARCHAR, week_key INTEGER, url_key BIGINT, canary_kind VARCHAR,
+  score_band INTEGER, label_observed TINYINT, label_true TINYINT);   -- canary_kind: stratified | blind_spot
+```
+
+`benign_group` is `train`, `eval`, or NULL (phishing and non-panel domains). `tranco_rank_bucket` and
+`benign_group` are bookkeeping only, never features.
+
+Result tables (parquet in `data/processed/results/`, registered as DuckDB views):
+
+| Table | Columns |
+|---|---|
+| weekly_metrics | run_id, background, mode, model, policy, week_key, recall_fixed, recall_at_1fpr, pr_auc, fpr_fixed, ci_lo, ci_hi, n_phish, n_benign |
+| radar_signals | run_id, background, mode, week_key, slice, reference, s1, s2, s3, s4, d1, e1, b1, b2, b3, z_*, drift_score, cusum, canary_recall, canary_lo, canary_hi, c1, canary_cusum, alarms_* |
+| thresholds | mode, model, detector, rule, threshold, null_alarms_per_26w_calib, null_alarms_per_26w_check |
+| rules / families / family_links | v1 rule metrics; k-means families per 4-week block; cosine links |
+| themes | run_id, alarm_week_key, theme_id, items, share, fn_share, cluster_id, injected_precision, examples_defanged |
+| injection_results | run_id, grid, background, mode, model, injection_type, family_id, rate, seed, detector, threshold, detected, delay_weeks, censored_delay, pre_onset_alarms |
+| hypothesis_report | hypothesis, statistic, value, ci_lo, ci_hi, supported, notes |
+| budget_results | run_id, mode, alarm_week_key, strategy, budget, random_share, flip_rate, delay_weeks, seed, labels_total, recall_recovered, recovery_defined |
+| ablation_results | run_id, variant, mode, injection_type, metric, value, ci_lo, ci_hi |
+| lead_time | run_id, mode, signal, lag, rho, p_perm |
+
+Scores are cached per model and week at `data/processed/scores/{run_id}/{week_key}.parquet`.
+
+## 4. Methods
+
+### 4.1 Features and models
+- **Engineered (29, scaled):**
+  - lengths of URL, host, path and query
+  - number of subdomains, path depth, number of query parameters
+  - digit ratio and letter ratio
+  - counts of `- _ @ = % ~ .`
+  - longest digit run, token count, mean token length
+  - Shannon entropy of the URL, host and path
+  - IP host, punycode, explicit port, https
+  - sensitive-keyword count
+  - TLD frequency (from the training window)
+  - shared host
+- **Text:** token TF-IDF (split on `/ . - _ ? = &`, URL stopwords removed) plus char 3-5 TF-IDF with a
+  vocabulary refit at every retrain.
+- **Hashed char 3-5 + anchor IDF** for signals, so unseen n-grams still count.
+- **Models:**
+  - Logistic Regression on engineered + text features (primary).
+  - HistGradientBoosting on engineered features + a 100-component SVD of the char TF-IDF, fit on the
+    training window.
+  - Validation: 20% of training campaigns and 20% of training benign domains, held out by group.
+  - Isotonic calibration on validation, then prior correction from the training ratio to the mode's
+    prevalence (`p' = p*r / (p*r + (1-p))`, with `r` = mode odds / training odds).
+  - **Fixed threshold** `t`: the score at 1% FPR on validation benign.
+- **Metrics:**
+  - Recall at the fixed threshold `t` (primary for H1: what a deployed model actually catches), with FPR
+    at `t`.
+  - Recall at 1% FPR with the threshold set on the week's benign URLs (ranking view; uses that week's
+    labels, so evaluation only).
+  - PR-AUC.
+  - Prevalence-adjusted precision: `TPR*pi / (TPR*pi + FPR*(1-pi))`.
+  - Block bootstrap CIs: phishing resampled by campaign, benign by domain.
+
+### 4.2 Rules and families
+- **Transactions:** items `TLD=`, `HOST_TOK=`, `PATH_TOK=`, `KW=`, `ENTROPY=` and `LEN=` (tertiles from
+  the training window), `SUBDOMAINS=0|1|2|3+`, `SHARED_HOST`, `HAS_QUERY`, `HAS_IP`. Tokens must appear
+  in at least 20 training URLs.
+- **Rules:** FP-Growth with max length 4. Focused rules `A => LABEL`. **Support is measured within the
+  consequent's class** (`A` in at least `min_class_support` of that class's training URLs): at 1:100 a
+  whole-set support of 0.5% would require a phishing rule to cover half of all phishing. Rules are scored
+  by class support, confidence, PMI and G2 on the full training set. A rule is strong when confidence >=
+  0.80 and G2 >= 50.
+- **Families:** MiniBatchKMeans on L2-normalized hashed TF-IDF of phishing URLs per 4-week block. Choose
+  k from {5, 8, 10, 12, 15} by silhouette. Link blocks by `C_t C_{t+1}^T >= 0.80`. Report bootstrap ARI.
+
+### 4.3 Signals (per slice; never read `label`)
+
+**Fitted on the anchor only** (the unlabeled monitored stream of the training weeks): n-gram reference
+distribution, k-means centroids, PSI bins, score reference mean, and the risky and novel cutoffs. Strong
+rules come from the labeled training set. The reference weeks are never used to fit anything, only to
+estimate the null (4.5), so null values are out of sample.
+
+**Slices** (cutoffs fixed on the anchor):
+- `risky`: top `risky_top_q` (5%) by model score.
+- `novel`: top `novel_top_q` (2%) by novelty `1 - max cos(x, C)`, `C` = anchor centroids (k = 20).
+  A family the model misses scores low and never enters `risky`. If it is new, it lands in `novel`.
+- `whole`: the whole stream (baselines and the `no_slice` ablation).
+
+| Id | Definition |
+|---|---|
+| S1 | `jensenshannon(P_ref, P_now, base=2)**2` over summed char 4-gram counts (hashing, no sign flip) |
+| S2 | Share of URLs matching no strong-rule antecedent of either label |
+| S3 | Mean novelty `1 - max cos(x, C)` |
+| S4 | Slice share: fraction of the week's whole stream above the slice's anchor cutoff (undefined for `whole`) |
+| D1 | `sum_j |w_j| * PSI_j / sum_j |w_j|` over the top 15 engineered features by `|w|` (LR coefficients) |
+| E1 | Estimated recall at the fixed threshold t: `sum_{s_i > t} p_i / sum_i p_i`, with p = calibrated, prior-corrected scores |
+| B1 | Share of scores in [0.3, 0.7] (whole stream) |
+| B2 | `|mean score - anchor mean|` (whole stream) |
+| B3 | Mean PSI over the top 10 engineered features (whole stream) |
+
+**E1 limitation, stated in advance:** a missed phishing URL has p close to 0, so it adds almost nothing to
+E1's denominator. E1 therefore understates recall drops and moves only when previously caught phishing is
+displaced. E1 is reported as a signal and used in LF+E1, but no headline claim depends on it.
+
+### 4.4 Canary labels
+Each week, `n_per_week = 100` URLs from the monitored stream are labeled. They arrive in the same week (a
+small priority queue). All other labels arrive after `label_delay_weeks`.
+- **Stratified half (50):** stratified by anchor-score decile, top band oversampled 3x. Recall estimate:
+  per band, estimated phishing = `band_size * phish_share_in_sample`; recall = estimated phishing above t /
+  total estimated phishing. Bootstrap CI. Reported for monitoring. At 1:100 the CI is wide, because
+  missed phishing is about 0.2% of URLs below t.
+- **Blind-spot half (50):** uniform from the `novel` slice with score below t (new-looking traffic the
+  model passes). Signal **C1** = phishing share in this sample. This is where a missed new family
+  concentrates. FUSED uses C1.
+- Canary labels count toward labeling cost and join the next retrain.
+
+### 4.5 Detection
+- **Null:** for each signal, slice and reference, the mean and sd of its 12 weekly values in the reference
+  window. (No block bootstrap: 12 weeks hold only 3 four-week blocks.) Uncertainty in the sd is absorbed
+  by calibrating thresholds on null runs that estimate their own null the same way.
+- **References:** anchor (training weeks) and recent (weeks w-5 to w-1).
+- **Drift score** per (slice, reference) = `mean(z_S1, z_S2, z_S3, z_S4, z_D1)`.
+  **LF drift** = max over {risky, novel} x {anchor, recent}.
+- **CUSUM:** `C_w = max(0, C_{w-1} + Z_w - k)`, alarm when `C_w > h`, with k = 0.5. `C` resets to 0 after
+  every alarm (so alarms can be counted) and after every retrain.
+- **Threshold calibration:** `h` per detector by the matched false-alarm rule (section 0), by bisection
+  to `h_tol`. Plain-threshold variants (`no_cusum` ablation) calibrate `tau` the same way.
+- **Tiers:** LF and LF+E1 as in section 1. E1 drop = reference-window mean E1 minus E1(w); d = 0.05.
+  **FUSED:** a second CUSUM on `z_C1` (null from reference-window canary labels). FUSED alarms when the
+  LF CUSUM or the canary CUSUM alarms. Each threshold is calibrated to `fused_split` (half) of the
+  false-alarm cap, so FUSED as a whole meets the same cap as every other detector.
+- **Baselines:** B1, B2, B3 and single-signal S1, S2, S3 (whole stream, anchor reference), each with its own
+  calibrated CUSUM, so the comparison is detector against detector.
+- **Lead time:** Spearman between each signal at week w and the recall drop at w+0 to w+4, tested with
+  4-week block permutation (1,000 runs). Chronological stream only.
+
+### 4.6 Explanation
+- **Where:** emerging patterns are mined on the union of the `risky` and `novel` slices (the URLs that
+  can raise an LF alarm), trailing 4 weeks vs the anchor's same slices. On the whole stream, 0.5% support
+  is 101 URLs per week, more than even a 40% injection (80 URLs per week) provides.
+- `growth = supp_now / max(supp_ref, 1/N_ref)`; keep growth >= 5, supp_now >= 0.5% of the slice URLs and
+  at least `min_count` URLs.
+- **G2 p-value:** chi-square with df 1. Apply Benjamini-Hochberg with q = 0.05.
+- **Themes:** merge patterns whose supporting URL sets overlap (Jaccard >= 0.5). Each theme reports its
+  items, share of the week, false-negative share (once labels exist), matching cluster, and 3 defanged
+  examples.
+- **Theme recovery (H4, evaluation only):** the family **signature** is its top `signature_items` items
+  ranked by growth of support in the donor URLs vs the anchor. A run recovers the family if, at the first
+  alarm week, some significant theme (a) contains at least one signature item and (b) has
+  `injected_precision >= min_theme_precision` (share of the theme's URLs that are injected).
+
+### 4.7 Action
+- **Strategies:** random, uncertainty, novelty, pattern, mixed. `random_share = 0.2` of every targeted
+  budget is uniform random.
+- **Main H4 runs:** realistic mode, LR, budget 200, flip rate 0, 3 seeds, at (a) every LF alarm on the
+  chronological stream and (b) onset + 2 weeks of step injections at 40% for 10 families.
+- **Sensitivity runs:** 5 families, budgets 100 and 500, flip rate 0.10 at budget 200, label delay 2 and 6.
+- **Timing:** budget labels arrive `budget_label_weeks` (1) after selection; the retrain happens then.
+- **Retraining:** the training supply of the last 8 labeled weeks (delay-aware) + budget labels + canary
+  labels. Samples matching an active theme get weight 2.0.
+- **Recall recovered:** `(R_policy - R_no_retrain) / (R_oracle - R_no_retrain)` over the next 4 weeks.
+  If `R_oracle - R_no_retrain < min_recovery_gap`, the run is marked `recovery_defined = false` and
+  excluded; report how many.
+- **Policies (chronological):** static, weekly, every 4 weeks, alarm-triggered. Report recall vs labels and
+  retrains.
+- **Cost check:** after the skeleton run of step 13, project the full wall time. If it exceeds
+  `max_projected_hours`, stop and ask.
+
+### 4.8 Evaluation (three focused grids)
+
+**Injection definitions.**
+- **Rate** `r`: share of the week's phishing URLs replaced by donors from the injected family. Total
+  phishing and benign counts are unchanged. For `benign`, `r` is the share of benign URLs replaced by
+  HuggingFace benign URLs.
+- **Donors:** drawn without replacement from the family's URLs (full window, not the subsample).
+  A family is eligible only with at least `min_family_size` URLs, which covers the largest demand in
+  any grid (40% x 200 x 8 weeks = 640).
+- **Schedules** (onset at monitored week `onset_monitor_week`):
+
+| Type | Shape | Horizon (weeks) |
+|---|---|---|
+| step | `r` for 8 weeks | 4 |
+| ramp | 0 to `r` linearly over 8 weeks | 8 |
+| slow | 0 to `r` linearly over 16 weeks | 16 |
+| mixed | two families at `r/2` each, step, 8 weeks | 4 |
+| benign | `r` of benign replaced, step, 8 weeks | 4 |
+
+- **Detected:** the first alarm in [onset, onset + horizon]. Alarms before onset count as false alarms
+  (`pre_onset_alarms`).
+- **Censored delay:** delay in weeks if detected, otherwise horizon + 1. This combines power and speed in
+  one paired number and avoids the degenerate median of integer delays.
+
+**Families:** 10 families with at least `min_family_size` URLs (global k-means, k = 15). Each family is
+removed from the whole background before it is injected (section 2.5). Retrain once per (family, mode,
+model); background weeks are built and scored once per (family, seed), and each (type, rate) only swaps in
+donor rows whose scores are cached per family.
+
+| Grid | Background, mode, model | Injections | Rates | Families | Seeds | Detectors | Answers |
+|---|---|---|---|---|---|---|---|
+| **Core** | stationary, realistic, LR | step, ramp | 5, 10, 20, 40% | 10 | 3 | LF, LF+E1, 6 baselines, LF ablations | H2 (headline) |
+| **Stress** | stationary, realistic, LR | mixed, slow, benign | 20% | 5 | 3 | LF, FUSED, best baseline | H3, robustness |
+| **Confirm** | (1) stationary, dev, LR, 5%; (2) stationary, realistic, HGB, 10%; (3) chronological, realistic, LR, 10% | step, ramp | per run | 5 | 3 | LF, best baseline | Results hold across mode, model, and real background |
+
+- **Best baseline** (for stress and confirm): the baseline with the lowest mean censored delay in the
+  core grid. It is fixed before the stress and confirm grids run.
+- **LF ablations (core grid only):** `no_slice` (whole stream), `risky_only`, `novel_only`, `no_s4`,
+  `no_d1`, `no_cusum` (calibrated plain threshold), `anchor_only`, `s1_only`, `s2_only`, `s3_only`. All
+  are calibrated by the same rule.
+- **Metrics:** censored delay (primary), detection power, delay among detected runs, minimum detectable
+  rate per (family, type), pre-onset alarms, and null false alarms per 26 weeks (calib and check seeds).
+- **H2 statistic:** per baseline, the paired difference of censored delay (baseline minus LF) over
+  (family, type, rate, seed); 95% CI by bootstrap resampling families (cluster = family). Holm across the
+  6 baselines.
+- **Chronological confirm run:** thresholds come from the stationary calibration for (realistic, LR).
+  Real-drift alarms are reported separately from injection detection.
+
+**Real drift (no injection):** alarms per tier and lead-time test against the observed recall drop.
+
+**Replication:** H1 and the real-drift lead-time test rerun on Phishing.Database usable weeks.
+**Sensitivity:** HuggingFace/UCI benign (after label checks), and label delay 2 and 6 weeks.
+
+**Approximate cost:**
+- Retrains: core 10; stress `mixed` 5 (pairs of families); confirm 5 + 5 + 5; calibration 1 per
+  (mode, model) = 3. About 33 in total.
+- Budget experiments add about 150 main and about 225 sensitivity retrains (covered by the step 13 cost
+  check).
+- Everything else is cached scoring.
+
+## 5. Modules
+
+```python
+# src/config.py      load_config(path="config.yaml") -> dict
+# src/log.py         get_logger(name) -> Logger
+# src/datalog.py     log_file(path, source_url, rows, log_csv) -> sha256        # key: name + sha256
+# src/net.py         get(url, *, rate, retries, backoff_base, timeout, total_limit, cache, allowed_hosts,
+#                        max_redirects, headers=None) -> bytes    # refuses hosts outside allowed_hosts
+# src/gitrepo.py     clone(url, dest, blobless=False) -> dict; commits(repo, path) -> DataFrame
+# src/runtime.py     track(step, csv_path) -> ContextManager       # wall time + peak RSS to reports/runtime.csv
+
+# src/url_parser.py
+canonicalize(url) -> str | None;  componentize(url) -> dict;  defang(url) -> str
+domain_identity(components, shared_hosts) -> tuple[str, bool]
+# src/timeline.py
+build_timeline(repo, path) -> DataFrame              # url_raw, first_seen, last_seen, n_snapshots
+snapshot_sizes(repo, path) -> DataFrame;  detect_cap_change(sizes) -> Timestamp | None
+assign_week(ts) -> Series;  weekly_subsample(df, n, seed) -> DataFrame
+# src/campaigns.py
+campaign_groups(urls, shingle, threshold, num_perm, seed) -> Series     # LSH candidates verified by MinHash Jaccard
+lock_to_earliest(df) -> DataFrame;  campaign_report(df, top_n) -> DataFrame   # size, share, weeks_spanned
+# src/benign.py
+crawls_in_window(collinfo, start, end) -> DataFrame  # crawl_id, midpoint
+tranco_for_date(d, cache) -> DataFrame;  sample_panel(tranco, n, buckets, seed) -> DataFrame
+assign_groups(panel, train_share, seed) -> Series    # train | eval, stratified by bucket
+load_cluster_idx(crawl, cache) -> DataFrame;  surt_prefix(domain) -> str
+cc_urls_from_index(crawl, domains, cluster_idx, cfg) -> DataFrame           # range requests, cached
+# src/warehouse.py
+create_schema(con);  load_star_schema(con, phish, benign, cfg)
+# src/streams.py
+build_stream(con, week_key, mode, seed, view="monitored", phish_source="OpenPhish",
+             benign_source="CommonCrawl") -> DataFrame                      # view: monitored | training
+build_stationary_run(con, mode, base_seed, seed, exclude_families=()) -> dict[str, DataFrame]
+    # keys: training, monitored; column synthetic_week; layout from config
+reuse_factor(stream) -> float
+risky_slice(df, scores, cutoff) -> tuple[DataFrame, DataFrame]
+novel_slice(df, novelty, cutoff) -> tuple[DataFrame, DataFrame];  drop_labels(df) -> DataFrame
+# src/features.py
+fit_bins(ref) -> dict;  engineered(df, bins) -> DataFrame
+UrlVectorizer.fit/transform;  HashedNgrams.fit/transform;  transactions(df, bins, vocab) -> list[frozenset]
+# src/models.py
+train(df, kind, cfg, seed) -> TrainedModel
+    # model, pipe, calibrator, prior_odds, threshold, r_val, train_url_keys, train_benign_domain_keys
+score(m, df) -> ndarray;  calibrated(m, df, mode) -> ndarray     # prior-corrected
+exclude_seen(df, m) -> DataFrame     # drops seen URLs and benign URLs from the model's training domains
+# src/metrics.py
+recall_at_fpr(y, s, fpr);  recall_at_threshold(y, s, t);  calibrate_threshold(benign_scores, fpr)
+prevalence_precision(tpr, fpr, pi);  block_bootstrap(fn, y, s, groups, n, seed);  psi(ref, now, bins, eps)
+# src/patterns.py
+mine_itemsets(tx, min_support, max_len);  focused_rules(tx, labels, min_class_support, max_len)
+strong_rules(rules, conf, g2);  matches_any(tx, antecedents) -> ndarray
+emerging_patterns(tx_ref, tx_now, min_support, min_count, min_growth) -> DataFrame   # includes g2, p_value
+# src/families.py
+fit_families(X, k_grid, seed, sample) -> FamilyModel;  link_blocks(C_t, C_t1, thr);  bootstrap_ari(X, k, n, seed)
+# src/estimate.py
+estimated_recall(cal_scores, t) -> float;  model_aware_drift(ref_feats, now_feats, weights, bins) -> float
+# src/radar.py
+Reference.fit(anchor, model, strong_rules, cfg) -> Reference    # anchor has no label column
+novelty(ref, df) -> ndarray
+signals(ref, stream, slice_name, reference) -> dict[str, float]   # slice: risky | novel | whole
+# src/canary.py
+sample_canary(df, scores, novelty, ref, n, stratified_share, oversample, seed) -> DataFrame   # canary_kind
+canary_recall(sample, band_sizes, t, n_boot, seed) -> tuple[float, float, float]
+blind_spot_rate(sample) -> float                                   # C1
+# src/detect.py
+fit_null(ref_signals: DataFrame) -> dict[str, tuple[float, float]]   # mean, sd of reference weeks
+zscores(sig, null) -> dict;  drift_score(z, signals) -> float;  lf_drift(drift_by_slice_ref) -> float
+cusum_step(c, z, k) -> float
+cusum_series(z_series, k, h, reset_weeks=()) -> DataFrame           # cusum, alarm; resets after alarms
+calibrate_h(z_series_list, k, max_alarms_per_26w, rule="cusum", tol=0.01) -> float   # rule: cusum | threshold
+tier_alarms(signals_df, tier, thresholds, cfg) -> Series            # LF | LF+E1 | FUSED | baseline:<name>
+lead_time(sig, drop, max_lag, block, n_perm, seed) -> DataFrame
+# src/evaluate.py
+censored_delay(results, horizons) -> Series
+paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p
+holm(pvalues) -> Series;  hypothesis_report(results_dir) -> DataFrame   # H1 to H4: statistic, CI, supported
+# src/explain.py
+significant_patterns(ep, q) -> DataFrame;  group_themes(ep, tx_now, jaccard, examples) -> DataFrame
+family_signature(tx_donors, tx_anchor, n_items) -> list[str]
+theme_recovered(themes, signature, injected_mask, min_precision) -> bool
+# src/policy.py
+select(candidates, strategy, budget, random_share, model, ref, themes, seed) -> Index
+simulate_labels(df, flip_rate, seed) -> DataFrame;  budget_experiment(alarm_week, cfg, seed) -> DataFrame
+recall_recovered(r_policy, r_none, r_oracle, min_gap) -> float | None
+run_policy(name, mode, cfg) -> DataFrame
+# src/inject.py
+global_families(phish, k, seed) -> Series;  pick_families(fam, weeks, n, min_size, seed) -> list[int]
+schedule(kind, rate, cfg) -> Series                                  # rate per monitored week
+inject(stream, donors, kind, rate, onset, cfg, seed) -> DataFrame    # adds is_injected; donors without replacement
+detection(alarms, onset, horizon) -> dict                            # detected, delay, censored_delay, pre_onset
+# src/audit.py
+form_features(df) -> DataFrame;  shortcut_audit(train, test, cfg) -> float     # ROC-AUC
+# src/enrich.py (optional)
+rdap_creation(domain, cache) -> date | None;  first_cert_date(domain, cache) -> date | None
+```
+
+## 6. config.yaml
+
+```yaml
+seed: 42
+paths: {raw: data/raw, interim: data/interim, processed: data/processed, results: data/processed/results,
+        duckdb: data/processed/phishshift.duckdb, data_log: data/raw/data_log.csv,
+        figures: reports/figures, demo: reports/demo, runtime: reports/runtime.csv}
+sources:
+  openphish_repo: https://github.com/openphish/public_feed.git
+  openphish_file: feed.txt
+  phishdb_repo: https://github.com/Phishing-Database/Phishing.Database.git
+  cc_collinfo: https://index.commoncrawl.org/collinfo.json   # static file, fetched once and cached
+  cc_data: https://data.commoncrawl.org
+  tranco_date_api: https://tranco-list.eu/api/lists/date/{yyyymmdd}
+  hf_benign_csv: https://huggingface.co/datasets/Mitake/PhishingURLsANDBenignURLs/resolve/main/PhishBenignDataset.csv
+  uci_zip: https://archive.ics.uci.edu/static/public/967/phiusiil+phishing+url+dataset.zip
+study: {start: 2024-10-14, end: 2026-11-01, label_delay_weeks: 4}
+layout: {train_weeks: 8, ref_weeks: 12, monitor_weeks: 26}   # chronological runs monitor to study end
+modes:
+  realistic: {phish_per_week: 200, benign_ratio: 100}     # headline
+  dev: {phish_per_week: 1500, benign_ratio: 5}
+headline_mode: realistic
+benign: {panel_domains: 8000, panel_tranco_date: 2024-10-14, urls_per_domain: 20,
+         rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
+         blend: two_nearest_crawls, max_reuse: 3.0}
+replication: {min_urls_per_week: 300, train_weeks: 8}
+shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
+               docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]
+network: {rate_per_sec: 1.0, max_retries: 5, backoff_base_sec: 2.0, timeout_sec: 60,
+          total_limit_sec: 120, max_redirects: 5, user_agent: PhishShift-research,
+          # net.get refuses any other host, including on redirects (suffix match on a dot boundary).
+          # Git clones use the git binary, not net.get. Add RDAP and crt.sh hosts in step 15.
+          allowed_hosts: [commoncrawl.org, tranco-list.eu, huggingface.co, hf.co, archive.ics.uci.edu]}
+campaigns: {shingle: 4, jaccard: 0.85, num_perm: 128, max_campaign_share: 0.01, report_top_n: 20}
+features: {char_ngrams: [3, 5], char_min_df: 5, char_max_features: 300000, token_min_df: 20,
+           hash_features: 1048576, svd_components: 100,
+           url_stopwords: [http, https, www, html, htm, php, index, com],
+           sensitive_keywords: [login, verify, update, secure, account, banking, confirm]}
+model: {val_fraction: 0.2, fpr: 0.01, calibration: isotonic, prior_correction: true,
+        logreg: {C: 1.0, max_iter: 2000, class_weight: balanced}, hgb: {max_iter: 300},
+        prevalence: ["1:10", "1:100", "1:1000"], bootstrap_n: 500}
+audit: {features: [https, root_path, trailing_slash, has_query], auc_min: 0.50, auc_max: 0.70}
+patterns: {block_weeks: 4, min_class_support: 0.02, max_len: 4, strong_conf: 0.80, strong_g2: 50,
+           token_min_count: 20}
+families: {k_grid: [5, 8, 10, 12, 15], link_threshold: 0.80, ari_bootstrap: 50, silhouette_sample: 5000}
+signals: {risky_top_q: 0.05, novel_top_q: 0.02, ngram_n: 4, ref_centroids_k: 20, d1_top_features: 15,
+          uncertainty_band: [0.3, 0.7], psi_bins: 10, psi_top_features: 10}
+canary: {n_per_week: 100, stratified_share: 0.5, bands: 10, top_band_oversample: 3, n_boot: 1000}
+detect: {recent_weeks: 5, cusum_k: 0.5, cusum_h_default: 4.0, max_false_alarms_per_26w: 1,
+         h_tol: 0.01, fused_split: 0.5, recall_drop_d: 0.05,
+         calib_seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109],
+         check_seeds: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209],
+         lead_max_lag: 4, perm_block: 4, n_perm: 1000}
+explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05,
+          theme_jaccard: 0.5, examples: 3, signature_items: 3, min_theme_precision: 0.5,
+          recovery_target: 0.80}
+action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,
+         budget_label_weeks: 1, retrain_weeks: 8, eval_weeks: 4, seeds: [0, 1, 2], min_recovery_gap: 0.02,
+         main: {n_families: 10, type: step, rate: 0.40, budget: 200, flip_rate: 0.0},
+         sensitivity: {n_families: 5, budgets: [100, 500], flip_rates: [0.10], label_delays: [2, 6]},
+         max_projected_hours: 24}
+inject:
+  global_k: 15
+  min_family_size: 1000
+  onset_monitor_week: 5
+  seeds: [0, 1, 2]
+  schedules:
+    step:   {weeks: 8,  shape: step, horizon: 4}
+    ramp:   {weeks: 8,  shape: ramp, horizon: 8}
+    slow:   {weeks: 16, shape: ramp, horizon: 16}
+    mixed:  {weeks: 8,  shape: step, horizon: 4, n_families: 2}
+    benign: {weeks: 8,  shape: step, horizon: 4}
+  grids:
+    core:    {background: stationary, mode: realistic, models: [logreg], types: [step, ramp],
+              rates: [0.05, 0.10, 0.20, 0.40], n_families: 10, detectors: [LF, LF+E1, baselines],
+              ablations: [no_slice, risky_only, novel_only, no_s4, no_d1, no_cusum, anchor_only,
+                          s1_only, s2_only, s3_only]}
+    stress:  {background: stationary, mode: realistic, models: [logreg], types: [mixed, slow, benign],
+              rates: [0.20], n_families: 5, detectors: [LF, FUSED, best_baseline]}
+    confirm: {runs: [{background: stationary, mode: dev, model: logreg, rate: 0.05},
+                     {background: stationary, mode: realistic, model: hgb, rate: 0.10},
+                     {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
+              types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
+enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
+compute: {n_jobs: -1}
+skeleton: {weeks: 16, crawls: 2, domains_per_crawl: 500}
+```
+
+## 7. Build steps (stop after each)
+
+| # | Build | Acceptance |
+|---|---|---|
+| 0 | Tree, config, Makefile, requirements, config/log/datalog/net/gitrepo + tests; runtime logging | `make test` green |
+| 1 | Clone feeds; Tranco list; `collinfo`; one `cluster.idx`; HF/UCI downloads; feasibility test of 2 crawls x 200 panel domains via index files | `verification_report.md`: sizes, request count, wall time, URLs per domain per bucket, full-run projection of panel yield, request count and **projected reuse factor** for realistic mode in both backgrounds |
+| 2 | **Walking skeleton:** the first 16 weeks of OpenPhish, 2 crawls x 500 domains, minimal versions of every stage (canonicalize, exact dedupe, warehouse, both stream views, realistic stream, LR, S1 + B1, CUSUM, one emerging-pattern run, one random-budget retrain), end to end with one `make skeleton` | One command produces a weekly table with recall, S1, B1, CUSUM and alarms for weeks 9 to 16; every module exists with its final signature (simple bodies allowed) |
+| 3 | Full timelines (OpenPhish, Phishing.Database), cap change, campaigns with chaining guard, subsample | Cap-change date; weekly counts; no campaign spans two weeks; largest-campaign report (none above `max_campaign_share`); Phishing.Database usable-week count |
+| 4 | Full benign panel from index files, domain groups; HF/UCI label checks (dataset card + Tranco top-1k share) | URLs per crawl, per bucket and per group; measured reuse factor at or below `max_reuse` in both backgrounds (else stop and ask); both label conventions stored as 1 = phishing |
+| 5 | Star schema, both views, both modes, both backgrounds; shortcut audit on `audit.features` | Every week builds in both modes; stationary runs build; tests show no campaign and no benign domain in both training and monitored views; audit ROC-AUC within [0.50, 0.70] |
+| 6 | Features, LR + HGB, calibration with prior correction, metrics; decay curve | H1 statistic (fixed-threshold recall) with CI in realistic mode; ranking view and dev-mode curve as confirmation |
+| 7 | Rules (class support), families, links, global families for injection | Strong-rule counts per label (phishing rules must exist); k per block; silhouette and ARI; 10 eligible families |
+| 8 | All signals (S1 to S4, D1, E1, B1 to B3) per slice and reference; novelty | Signal table for every week; tests prove no label access and that anchor-fitted objects never see reference weeks |
+| 9 | Null, CUSUM, `calibrate_h` on stationary calib seeds, tiers; real-drift alarms and lead time on the chronological stream | Threshold table: every detector at or below the cap on calib seeds, and the check-seed rate reported; real-drift alarms per tier; lead-time table |
+| 10 | Core injection grid | H2 row: censored-delay difference vs each baseline with CI and Holm; power curves; minimum detectable rates; ablation table |
+| 11 | Canary (both halves), FUSED tier with joint calibration, stress grid | H3 row; synthetic check: stratified estimate inside its 95% CI in at least 90% of 200 runs |
+| 12 | Emerging patterns on slices, FDR, themes, theme recovery | H4 theme row: recovery rate on step injections at rates of 10% and above |
+| 13 | Budget experiments, analyst noise, policies; cost projection first | H4 budget row; policy table; count of runs with undefined recovery |
+| 14 | Confirm grid (three runs), replication, sensitivity | Confirmation and replication tables; full `hypothesis_report` |
+| 15 | Optional RDAP and crt.sh enrichment + audit | If the enrichment-only audit AUC > 0.80, use it for explanation only |
+| 16 | Freeze figures (with a manifest); Streamlit demo | Demo runs offline from `reports/demo/` |
+| 17 | `make all` from raw; notebooks execute; README | Runtime recorded; all tests green |
+
+After step 2, each later step replaces skeleton bodies with full implementations without changing
+signatures. Never break `make skeleton`; it doubles as the integration test.
+
+## 8. Tests
+
+url_parser, timeline (tiny temp git repo), campaigns (verified edges; chaining report), net (time limit,
+retry, cache), benign (mocked `cluster.idx` and blocks; panel fixed across crawls; group assignment
+stable and stratified), warehouse (schema, FKs), streams (ratios, blend, seeds, reuse factor; stationary
+runs: no campaign or benign domain in both views, excluded family absent), no_leakage (campaigns, URLs and
+benign domains never in both train and eval), metrics (fixed-threshold recall, prior correction), features
+(no forbidden columns; unseen n-grams counted), patterns (hand-computed 2x2; class-conditional support),
+signals (JS bounds; no label access; S4 = q on the anchor), estimate (E1 exact when calibrated; D1 = 0
+when nothing changes), canary (stratified estimate unbiased; blind-spot sample drawn only from novel
+below t), detect (CUSUM fires on a sustained shift, not on noise; reset after alarm; `calibrate_h` meets
+the cap on synthetic noise for both rules; FUSED joint calibration meets the cap; tier truth tables),
+evaluate (censored delay; paired difference on synthetic delays; Holm), explain (BH on random patterns
+rejects nothing; theme recovery on a planted family), inject (schedules and rates; counts unchanged;
+donors never reused), policy (undefined recovery guard), skeleton (`make skeleton` on a tiny fixture
+completes in under 2 minutes).
+
+## 9. Known limits
+
+- Label-free signals cannot prove harm; canary labels only reduce this risk.
+- H2 is measured on a stationary background built from real URLs. It shows sensitivity to a controlled
+  change, not behavior under real drift; the chronological confirm run and the real-drift lead-time test
+  cover that, without matched false alarms.
+- Thresholds are calibrated on models that include every family, then applied to models with one family
+  held out. This applies to every detector equally.
+- Drift that leaves URLs looking ordinary (missed and not novel) is in neither slice. LF cannot see it,
+  and at 1:100 the stratified canary is too small to see it either.
+- E1 understates recall drops (section 4.3) and assumes calibration holds under drift.
+- The benign domain split makes evaluation stricter than a deployment that retrains on the same sites.
+- Benign URLs are reused across weeks (reuse factor reported); the fixed domain panel limits benign
+  variety to `panel_domains` sites.
+- Inputs are URL strings plus optional registry data.
+- Injected drift is simulated.
+- The OpenPhish public feed is a capped sample and is itself the output of OpenPhish's own detector.
+- Replication covers only part of the window.
+
+## 10. Changes from the earlier draft
+
+| Area | Earlier draft | Now | Why |
+|---|---|---|---|
+| Slices | Drift score on the top 5% by score only | Adds a `novel` slice (top 2% by novelty) and S4 slice share; LF = max over slices and references | A missed family scores low and never entered the risky slice, so LF was blind to harmful drift |
+| Threshold calibration | `h` tuned on the real stream, then tested on the same stream | Tuned on stationary null seeds, checked on separate seeds, tested on injection seeds | The real stream drifts (H1), which penalized sensitive detectors; same-stream tuning made false-alarm numbers true by construction |
+| H2 background | Real chronological stream | Stationary background (2.5); chronological run kept in confirm grid | Clean definition of false alarms and onset |
+| Benign domains | Re-sampled per crawl from a new Tranco list | One fixed panel | Re-sampling changed every benign domain every ~4 weeks: artificial drift |
+| Benign leakage | Exact-URL exclusion only | Train/eval domain groups; domain-level exclusion | Phishing was grouped by campaign, benign was not |
+| Benign reuse | Unstated | Without replacement, reuse factor reported and capped | Reuse made reference weeks look more alike than later weeks |
+| H2 statistic | Median delay difference | Mean censored delay, family-cluster bootstrap, Holm vs each baseline | Integer delays in a 4-week horizon give a degenerate median; pairs share families |
+| Rates | 10%, 40% | 5, 10, 20, 40%; rate defined; donors without replacement; min family size 1000 | Low rates separate detectors; the earlier dev confirm run needed 4,800 donors from families of 500 |
+| Horizons | 4 weeks for every type | Per type (ramp 8, slow 16) | An 8-week ramp is at half strength at week 4 |
+| Slow injection | Sized by "per-week Z < 1" | Fixed 16-week ramp | Z is LF's own statistic, so it was tuned to LF |
+| Null | 4-week block bootstrap over 12 weeks | Mean and sd of the 12 weeks; all fitted objects on the anchor | 12 weeks hold 3 blocks; fitting on reference weeks made the null in-sample |
+| Canary | 100 stratified labels | 50 stratified + 50 blind-spot (novel, below t) with its own CUSUM; FUSED = LF OR canary, jointly calibrated | At 1:100, 100 stratified labels contain about 0 to 2 missed phishing URLs |
+| E1 | Gate in FUSED; drop vs validation recall | Only in LF+E1; drop vs reference E1; limitation stated | E1 barely moves when phishing is missed |
+| Rules | Whole-set support 0.5% | Class-conditional support | At 1:100 almost no phishing rule could reach 0.5% whole-set support |
+| Explanation | Patterns on the whole stream | Patterns on risky + novel slices; recovery defined | Whole-stream support needs 101 URLs/week; a 40% injection gives 80 |
+| H1 metric | Recall at 1% FPR with per-week threshold | Recall at the fixed validation threshold | The per-week threshold uses that week's labels and hides operational decay |
+| Budget runs | All core injections x 5 strategies x 3 budgets x 2 flips x 5 seeds | Main + sensitivity subsets, cost check | The earlier draft implied about 6,000 retrains |
+| Config | Label delay in two places; fixed `plain_tau` | Single `label_delay_weeks`; `tau` calibrated | One source of truth; fair ablation |

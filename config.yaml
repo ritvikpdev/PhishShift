@@ -1,0 +1,84 @@
+# PhishShift configuration. Mirrors design doc section 6; tests/test_config.py keeps them in sync.
+seed: 42
+paths: {raw: data/raw, interim: data/interim, processed: data/processed, results: data/processed/results,
+        duckdb: data/processed/phishshift.duckdb, data_log: data/raw/data_log.csv,
+        figures: reports/figures, demo: reports/demo, runtime: reports/runtime.csv}
+sources:
+  openphish_repo: https://github.com/openphish/public_feed.git
+  openphish_file: feed.txt
+  phishdb_repo: https://github.com/Phishing-Database/Phishing.Database.git
+  cc_collinfo: https://index.commoncrawl.org/collinfo.json   # static file, fetched once and cached
+  cc_data: https://data.commoncrawl.org
+  tranco_date_api: https://tranco-list.eu/api/lists/date/{yyyymmdd}
+  hf_benign_csv: https://huggingface.co/datasets/Mitake/PhishingURLsANDBenignURLs/resolve/main/PhishBenignDataset.csv
+  uci_zip: https://archive.ics.uci.edu/static/public/967/phiusiil+phishing+url+dataset.zip
+study: {start: 2024-10-14, end: 2026-11-01, label_delay_weeks: 4}
+layout: {train_weeks: 8, ref_weeks: 12, monitor_weeks: 26}   # chronological runs monitor to study end
+modes:
+  realistic: {phish_per_week: 200, benign_ratio: 100}     # headline
+  dev: {phish_per_week: 1500, benign_ratio: 5}
+headline_mode: realistic
+benign: {panel_domains: 8000, panel_tranco_date: 2024-10-14, urls_per_domain: 20,
+         rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
+         blend: two_nearest_crawls, max_reuse: 3.0}
+replication: {min_urls_per_week: 300, train_weeks: 8}
+shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
+               docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]
+network: {rate_per_sec: 1.0, max_retries: 5, backoff_base_sec: 2.0, timeout_sec: 60,
+          total_limit_sec: 120, max_redirects: 5, user_agent: PhishShift-research,
+          # net.get refuses any other host, including on redirects (suffix match on a dot boundary).
+          # Git clones use the git binary, not net.get. Add RDAP and crt.sh hosts in step 15.
+          allowed_hosts: [commoncrawl.org, tranco-list.eu, huggingface.co, hf.co, archive.ics.uci.edu]}
+campaigns: {shingle: 4, jaccard: 0.85, num_perm: 128, max_campaign_share: 0.01, report_top_n: 20}
+features: {char_ngrams: [3, 5], char_min_df: 5, char_max_features: 300000, token_min_df: 20,
+           hash_features: 1048576, svd_components: 100,
+           url_stopwords: [http, https, www, html, htm, php, index, com],
+           sensitive_keywords: [login, verify, update, secure, account, banking, confirm]}
+model: {val_fraction: 0.2, fpr: 0.01, calibration: isotonic, prior_correction: true,
+        logreg: {C: 1.0, max_iter: 2000, class_weight: balanced}, hgb: {max_iter: 300},
+        prevalence: ["1:10", "1:100", "1:1000"], bootstrap_n: 500}
+audit: {features: [https, root_path, trailing_slash, has_query], auc_min: 0.50, auc_max: 0.70}
+patterns: {block_weeks: 4, min_class_support: 0.02, max_len: 4, strong_conf: 0.80, strong_g2: 50,
+           token_min_count: 20}
+families: {k_grid: [5, 8, 10, 12, 15], link_threshold: 0.80, ari_bootstrap: 50, silhouette_sample: 5000}
+signals: {risky_top_q: 0.05, novel_top_q: 0.02, ngram_n: 4, ref_centroids_k: 20, d1_top_features: 15,
+          uncertainty_band: [0.3, 0.7], psi_bins: 10, psi_top_features: 10}
+canary: {n_per_week: 100, stratified_share: 0.5, bands: 10, top_band_oversample: 3, n_boot: 1000}
+detect: {recent_weeks: 5, cusum_k: 0.5, cusum_h_default: 4.0, max_false_alarms_per_26w: 1,
+         h_tol: 0.01, fused_split: 0.5, recall_drop_d: 0.05,
+         calib_seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109],
+         check_seeds: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209],
+         lead_max_lag: 4, perm_block: 4, n_perm: 1000}
+explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05,
+          theme_jaccard: 0.5, examples: 3, signature_items: 3, min_theme_precision: 0.5,
+          recovery_target: 0.80}
+action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,
+         budget_label_weeks: 1, retrain_weeks: 8, eval_weeks: 4, seeds: [0, 1, 2], min_recovery_gap: 0.02,
+         main: {n_families: 10, type: step, rate: 0.40, budget: 200, flip_rate: 0.0},
+         sensitivity: {n_families: 5, budgets: [100, 500], flip_rates: [0.10], label_delays: [2, 6]},
+         max_projected_hours: 24}
+inject:
+  global_k: 15
+  min_family_size: 1000
+  onset_monitor_week: 5
+  seeds: [0, 1, 2]
+  schedules:
+    step:   {weeks: 8,  shape: step, horizon: 4}
+    ramp:   {weeks: 8,  shape: ramp, horizon: 8}
+    slow:   {weeks: 16, shape: ramp, horizon: 16}
+    mixed:  {weeks: 8,  shape: step, horizon: 4, n_families: 2}
+    benign: {weeks: 8,  shape: step, horizon: 4}
+  grids:
+    core:    {background: stationary, mode: realistic, models: [logreg], types: [step, ramp],
+              rates: [0.05, 0.10, 0.20, 0.40], n_families: 10, detectors: [LF, LF+E1, baselines],
+              ablations: [no_slice, risky_only, novel_only, no_s4, no_d1, no_cusum, anchor_only,
+                          s1_only, s2_only, s3_only]}
+    stress:  {background: stationary, mode: realistic, models: [logreg], types: [mixed, slow, benign],
+              rates: [0.20], n_families: 5, detectors: [LF, FUSED, best_baseline]}
+    confirm: {runs: [{background: stationary, mode: dev, model: logreg, rate: 0.05},
+                     {background: stationary, mode: realistic, model: hgb, rate: 0.10},
+                     {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
+              types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
+enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
+compute: {n_jobs: -1}
+skeleton: {weeks: 16, crawls: 2, domains_per_crawl: 500}
