@@ -81,19 +81,21 @@
       "shared_benign_domains": 0
     }
   },
-  "audit_auc": 0.6415757602459419,
+  "audit_auc": 0.8508987350447434,
   "form_rates": {
     "0": {
       "https": 0.959,
       "root_path": 0.0,
       "trailing_slash": 0.295,
-      "has_query": 0.279
+      "has_query": 0.279,
+      "has_subdomain": 0.002
     },
     "1": {
       "https": 0.777,
       "root_path": 0.0,
       "trailing_slash": 0.293,
-      "has_query": 0.129
+      "has_query": 0.129,
+      "has_subdomain": 0.574
     }
   },
   "audit_range": [

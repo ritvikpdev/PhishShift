@@ -37,3 +37,64 @@ def test_calibrate_h_meets_cap_on_noise(rule):
     h = detect.calibrate_h(calib, 0.5, 1.0, rule=rule)
     assert detect._alarm_rate(calib, 0.5, h, rule) <= 1.0
     assert detect._alarm_rate(calib, 0.5, h - 0.05, rule) > 1.0  # smallest such h (within tol)
+
+
+def _signal_table(n_weeks=30, shift_from=20):
+    rng = np.random.default_rng(0)
+    rows = []
+    for w in range(n_weeks):
+        bump = 3.0 if w >= shift_from else 0.0
+        for sl in ("risky", "novel", "whole"):
+            for rf in ("anchor", "recent"):
+                vals = {
+                    s: rng.normal(1.0, 0.1) + (bump * 0.1 if sl == "novel" else 0.0)
+                    for s in ("s1", "s2", "s3", "s4", "d1")
+                }
+                vals.update(
+                    e1=0.9 - (0.2 if w >= shift_from else 0.0),
+                    b1=rng.normal(0.5, 0.05),
+                    b2=0.01,
+                    b3=0.02,
+                )
+                rows.append({"week": w, "slice": sl, "reference": rf, **vals})
+    return pd.DataFrame(rows)
+
+
+def test_z_table_uses_reference_weeks_only():
+    t = _signal_table()
+    z = detect.z_table(t, list(range(12)), "week")
+    ref = z.loc[:11, "z_novel_anchor_s1"]
+    assert abs(ref.mean()) < 1e-9 and abs(ref.std(ddof=1) - 1) < 1e-9
+    assert z.loc[25, "e1_drop"] == pytest.approx(0.2)
+
+
+def test_lf_is_max_over_slices_and_references():
+    t = _signal_table()
+    z = detect.z_table(t, list(range(12)), "week")
+    lf = detect.detector_series(z, "LF")
+    novel = z[[f"z_novel_anchor_{s}" for s in detect.LF_SIGNALS]].mean(axis=1)
+    assert (lf >= novel - 1e-12).all()
+    assert lf.loc[25] > 3 and detect.detector_series(z, "baseline:b1").name == "baseline:b1"
+    with pytest.raises(ValueError):
+        detect.detector_series(z, "nope")
+
+
+def test_tier_alarms_lf_and_e1_gate():
+    cfg = {"detect": {"cusum_k": 0.5, "recall_drop_d": 0.05}}
+    t = _signal_table()
+    z = detect.z_table(t, list(range(12)), "week").loc[12:]
+    lf = detect.tier_alarms(z, "LF", {"LF": 4.0}, cfg)
+    assert lf.loc[20:].any() and not lf.loc[:19].any()
+    gated = detect.tier_alarms(z.assign(e1_drop=0.0), "LF+E1", {"LF": 4.0}, cfg)
+    assert not gated.any()
+    with pytest.raises(NotImplementedError):
+        detect.tier_alarms(z, "FUSED", {}, cfg)
+
+
+def test_lead_time_finds_a_lagged_relation():
+    rng = np.random.default_rng(1)
+    sig = pd.Series(rng.normal(size=60))
+    drop = sig.shift(2).fillna(0) + rng.normal(scale=0.2, size=60)
+    out = detect.lead_time(sig, drop, max_lag=3, block=4, n_perm=200, seed=0).set_index("lag")
+    assert out.loc[2, "rho"] > 0.8 and out.loc[2, "p_perm"] < 0.01
+    assert abs(out.loc[0, "rho"]) < 0.4

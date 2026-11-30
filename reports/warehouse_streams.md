@@ -17,9 +17,9 @@ Reuse is measured over the reference and monitored weeks (cap 3.0). Shared campa
 
 ## Shortcut audit
 
-ROC-AUC of form features alone (https, root path, trailing slash, query), trained on the training weeks and tested on the monitored weeks: **0.642**, within the accepted range [0.5, 0.7].
+ROC-AUC of form features alone (https, root path, trailing slash, query), trained on the training weeks and tested on the monitored weeks: **0.851**, **outside** the accepted range [0.5, 0.7].
 
-| class | https | root_path | trailing_slash | has_query |
-|---|---|---|---|---|
-| benign | 0.959 | 0.000 | 0.295 | 0.279 |
-| phishing | 0.777 | 0.000 | 0.293 | 0.129 |
+| class | https | root_path | trailing_slash | has_query | has_subdomain |
+|---|---|---|---|---|---|
+| benign | 0.959 | 0.000 | 0.295 | 0.279 | 0.002 |
+| phishing | 0.777 | 0.000 | 0.293 | 0.129 | 0.574 |

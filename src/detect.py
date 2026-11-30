@@ -94,11 +94,93 @@ def calibrate_h(
     return hi
 
 
+LF_SIGNALS = ("s1", "s2", "s3", "s4", "d1")
+LF_SLICES = ("risky", "novel")
+BASELINES = ("b1", "b2", "b3", "s1", "s2", "s3")
+
+
+def z_table(signal_table: pd.DataFrame, ref_weeks: list, week_col: str) -> pd.DataFrame:
+    """Wide z-scores per week: column `z_<slice>_<reference>_<signal>` for every signal, using a
+    null (mean, sd) fitted on `ref_weeks` only; plus `e1` and `e1_drop` (reference-mean E1 minus
+    this week's whole-stream E1)."""
+    wide = signal_table.pivot_table(index=week_col, columns=["slice", "reference"], dropna=False)
+    wide.columns = [f"{sl}_{rf}_{sig}" for sig, sl, rf in wide.columns]
+    ref = wide.loc[wide.index.isin(ref_weeks)]
+    null = fit_null(ref)
+    z = pd.DataFrame(
+        {f"z_{c}": (wide[c] - null[c][0]) / null[c][1] if null[c][1] > 0 else np.nan for c in wide},
+        index=wide.index,
+    )
+    e1 = wide["whole_anchor_e1"]
+    z["e1"] = e1
+    z["e1_drop"] = e1.loc[e1.index.isin(ref_weeks)].mean() - e1
+    return z.sort_index()
+
+
+def detector_series(z: pd.DataFrame, detector: str) -> pd.Series:
+    """The weekly statistic a detector feeds to its CUSUM.
+
+    "LF": max over (risky | novel) x (anchor | recent) of the mean z of S1-S4 and D1.
+    "baseline:<sig>": the whole-stream, anchor-reference z of one signal (B1-B3, S1-S3).
+    Ablations ("lf:<variant>") are added in step 10.
+    """
+    if detector == "LF":
+        parts = [
+            z[[f"z_{sl}_{rf}_{sig}" for sig in LF_SIGNALS]].mean(axis=1, skipna=True)
+            for sl in LF_SLICES
+            for rf in ("anchor", "recent")
+        ]
+        return pd.concat(parts, axis=1).max(axis=1, skipna=True).rename(detector)
+    if detector.startswith("baseline:"):
+        return z[f"z_whole_anchor_{detector.split(':', 1)[1]}"].rename(detector)
+    raise ValueError(f"unknown detector {detector!r}")
+
+
 def tier_alarms(signals_df: pd.DataFrame, tier: str, thresholds: dict, cfg: dict) -> pd.Series:
-    """Alarms for a detector tier (LF, LF+E1, FUSED, baseline:<name>). Built in step 9."""
-    raise NotImplementedError("design step 9")
+    """Weekly alarms (bool) for a tier, from the `z_table` of the weeks to monitor.
+
+    LF and baseline:<sig>: CUSUM of `detector_series` above its calibrated threshold.
+    LF+E1: an LF alarm in a week whose E1 dropped by more than `detect.recall_drop_d`.
+    FUSED arrives with the canary in step 11.
+    """
+    d = cfg["detect"]
+    if tier == "FUSED":
+        raise NotImplementedError("design step 11")
+    base = "LF" if tier == "LF+E1" else tier
+    series = detector_series(signals_df, base)
+    alarms = cusum_series(series, d["cusum_k"], thresholds[base])["alarm"]
+    if tier == "LF+E1":
+        alarms = alarms & (signals_df["e1_drop"] > d["recall_drop_d"])
+    return alarms.rename(tier)
 
 
-def lead_time(sig, drop, max_lag, block, n_perm, seed) -> pd.DataFrame:
-    """Spearman lead-time test with block permutation. Built in step 9."""
-    raise NotImplementedError("design step 9")
+def lead_time(
+    sig: pd.Series, drop: pd.Series, max_lag: int, block: int, n_perm: int, seed: int
+) -> pd.DataFrame:
+    """Spearman between a signal at week w and the recall drop at w + lag, lag 0..max_lag.
+
+    p-value from `n_perm` permutations of `drop` in blocks of `block` weeks (keeps short-range
+    autocorrelation): share of permuted |rho| >= observed |rho|.
+    """
+    from scipy.stats import spearmanr
+
+    s, dr = sig.to_numpy(dtype=float), drop.to_numpy(dtype=float)
+    n = len(s)
+    rng = np.random.default_rng(seed)
+    starts = np.arange(0, n, block)
+    rows = []
+    for lag in range(max_lag + 1):  # loop over lags
+        x, y = s[: n - lag], dr[lag:]
+        ok = np.isfinite(x) & np.isfinite(y)
+        rho = spearmanr(x[ok], y[ok]).statistic if ok.sum() > 2 else np.nan
+        hits = 0
+        for _ in range(n_perm):  # loop over permutations
+            order = np.concatenate(
+                [np.arange(b, min(b + block, n)) for b in rng.permutation(starts)]
+            )
+            yp = dr[order][lag:]
+            okp = np.isfinite(x) & np.isfinite(yp)
+            if okp.sum() > 2 and abs(spearmanr(x[okp], yp[okp]).statistic) >= abs(rho):
+                hits += 1
+        rows.append({"lag": lag, "rho": float(rho), "p_perm": (hits + 1) / (n_perm + 1)})
+    return pd.DataFrame(rows)

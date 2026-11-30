@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -32,13 +32,13 @@ format: $(VENV)/.installed  ## Apply ruff formatting and safe fixes
 check: lint test  ## Lint, then test
 
 # Step 0
-reports/env_check.json: scripts/run_00_check_env.py config.yaml requirements.txt $(SRC) | $(VENV)/.installed
+reports/env_check.json: scripts/run_00_check_env.py config.yaml requirements.txt src/config.py src/runtime.py | $(VENV)/.installed
 	$(PY) -m scripts.run_00_check_env
 
 check-env: reports/env_check.json  ## Step 0: verify toolchain, create data folders, record versions
 
 # Step 1 (network: GitHub, Common Crawl, Tranco, HuggingFace, UCI; resumable via data/ caches)
-reports/verification_report.md: scripts/run_01_acquire.py config.yaml $(SRC) | $(VENV)/.installed
+reports/verification_report.md: scripts/run_01_acquire.py config.yaml src/benign.py src/net.py src/gitrepo.py src/datalog.py | $(VENV)/.installed
 	$(PY) -m scripts.run_01_acquire
 
 acquire: reports/verification_report.md  ## Step 1: acquire sources, feasibility test, projection
@@ -50,34 +50,40 @@ reports/skeleton/weekly_table.csv: scripts/run_02_skeleton.py config.yaml $(SRC)
 skeleton: reports/skeleton/weekly_table.csv  ## Step 2: every stage once, 16 weeks end to end
 
 # Step 3: phishing timelines and campaigns (no network; reads the cloned feeds)
-reports/phishing_timelines.md: scripts/run_03_timelines.py config.yaml $(SRC) | $(VENV)/.installed
+reports/phishing_timelines.md: scripts/run_03_timelines.py config.yaml src/timeline.py src/campaigns.py src/url_parser.py | $(VENV)/.installed
 	$(PY) -m scripts.run_03_timelines
 
 timelines: reports/phishing_timelines.md  ## Step 3: OpenPhish + Phishing.Database timelines, campaigns
 
 # Step 4: benign pool summary, projected reuse, static-set label checks (no network)
-reports/benign_pool.md: scripts/run_04_benign.py config.yaml $(SRC) | $(VENV)/.installed
+reports/benign_pool.md: scripts/run_04_benign.py config.yaml src/benign.py src/static_sets.py | $(VENV)/.installed
 	$(PY) -m scripts.run_04_benign
 
 benign: reports/benign_pool.md  ## Step 4: benign pool + reuse projection + HF/UCI label checks
 
 # Step 5: warehouse, streams for both backgrounds and modes, shortcut audit (no network)
-reports/warehouse_streams.md: scripts/run_05_warehouse.py config.yaml $(SRC) reports/phishing_timelines.md | $(VENV)/.installed
+reports/warehouse_streams.md: scripts/run_05_warehouse.py config.yaml src/warehouse.py src/streams.py src/audit.py src/benign.py reports/phishing_timelines.md | $(VENV)/.installed
 	$(PY) -m scripts.run_05_warehouse
 
 warehouse: reports/warehouse_streams.md  ## Step 5: DuckDB warehouse, streams, leakage checks, audit
 
 # Step 6: features, models, calibration, decay curve (H1)
-reports/decay.md: scripts/run_06_models.py config.yaml $(SRC) reports/warehouse_streams.md | $(VENV)/.installed
+reports/decay.md: scripts/run_06_models.py config.yaml src/models.py src/features.py src/decay.py src/metrics.py reports/warehouse_streams.md | $(VENV)/.installed
 	$(PY) -m scripts.run_06_models
 
 models: reports/decay.md  ## Step 6: train once, measure weekly decay, H1 statistic
 
 # Step 7: rules, families, global families for injection (writes family ids to the warehouse)
-reports/rules_families.md: scripts/run_07_rules_families.py config.yaml $(SRC) reports/warehouse_streams.md | $(VENV)/.installed
+reports/rules_families.md: scripts/run_07_rules_families.py config.yaml src/patterns.py src/families.py src/inject.py src/features.py reports/warehouse_streams.md | $(VENV)/.installed
 	$(PY) -m scripts.run_07_rules_families
 
 families: reports/rules_families.md  ## Step 7: strong rules, block and global families
+
+# Step 8: every signal on every slice and reference
+reports/signals.md: scripts/run_08_signals.py config.yaml src/radar.py src/models.py src/features.py src/patterns.py reports/warehouse_streams.md | $(VENV)/.installed
+	$(PY) -m scripts.run_08_signals
+
+signals: reports/signals.md  ## Step 8: signal table for every week (chronological + stationary)
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

@@ -13,7 +13,7 @@ the earlier draft and why.
 - [x] 5 Warehouse, both backgrounds and modes, shortcut audit
 - [x] 6 Features, models, calibration, decay curve (H1)
 - [x] 7 Rules and attack families
-- [ ] 8 All signals on slices and references
+- [x] 8 All signals on slices and references
 - [ ] 9 Null, threshold calibration, tiers, real drift, lead time
 - [ ] 10 Core injection grid (headline, H2)
 - [ ] 11 Canary and FUSED tier, stress grid (H3)
@@ -101,6 +101,17 @@ the earlier draft and why.
   rules split the classes on SUBDOMAINS (canonical benign URLs with a subdomain 0.1%, phishing
   60.4%), because the index lookup matched each panel domain's exact host only. User decided option
   A: collect benign URLs from subdomains too (next commit). Open: rules rerun on the new pool.
+- 2026-11-30 step 8: `make signals` (85 s; `reports/signals.md`;
+  data/processed/results/radar_signals.parquet). Radar rebuilt as per-row caches (score, calibrated
+  p, novelty, rule-orphan flag, D1/B3 features, n-grams, TF-IDF) plus cheap weekly aggregation, and
+  `UrlCache` (per-URL inputs reused across runs). S3 against the recent reference uses one k-means
+  update from the anchor centroids instead of a refit per week (a refit made the step take over
+  10 minutes and would not scale to the injection grid). Signal table: every week after the anchor,
+  3 slices x 2 references, chronological (99 weeks) and stationary (38 weeks); stationary reference
+  and monitored medians agree. Tests prove no label access and that the reference is fitted on the
+  anchor only. Make targets now depend on their own modules, not all of src/. Open: S2 is 0 on the
+  provisional chronological data (rules such as SUBDOMAINS=0 -> benign cover every URL before the
+  subdomain fix); re-read on the panel.
 
 ---
 
@@ -375,7 +386,7 @@ estimate the null (4.5), so null values are out of sample.
 |---|---|
 | S1 | `jensenshannon(P_ref, P_now, base=2)**2` over summed char 4-gram counts (hashing, no sign flip) |
 | S2 | Share of URLs matching no strong-rule antecedent of either label |
-| S3 | Mean novelty `1 - max cos(x, C)` |
+| S3 | Mean novelty `1 - max cos(x, C)`. Against the recent reference, C = the recent rows' group means after assigning them to the nearest anchor centroid (one k-means update; no refit per week) |
 | S4 | Slice share: fraction of the week's whole stream above the slice's anchor cutoff (undefined for `whole`) |
 | D1 | `sum_j |w_j| * PSI_j / sum_j |w_j|` over the top 15 engineered features by `|w|` (LR coefficients) |
 | E1 | Estimated recall at the fixed threshold t: `sum_{s_i > t} p_i / sum_i p_i`, with p = calibrated, prior-corrected scores |
@@ -595,8 +606,14 @@ fit_families(X, k_grid, seed, sample) -> FamilyModel;  link_blocks(C_t, C_t1, th
 # src/estimate.py
 estimated_recall(cal_scores, t) -> float;  model_aware_drift(ref_feats, now_feats, weights, bins) -> float
 # src/radar.py
-Reference.fit(anchor, model, strong_rules, cfg) -> Reference    # anchor has no label column
+fit_rules(train, cfg) -> dict                   # strong-rule antecedents + the bins/vocab they need
+Reference.fit(anchor, model, strong_rules, cfg, mode="realistic") -> Reference   # anchor unlabeled
 novelty(ref, df) -> ndarray
+row_cache(ref, df) -> tuple[DataFrame, csr_matrix]   # per-row inputs, computed once per row
+encode(ref, urls) -> csr_matrix;  recent_centroids(ref, x) -> csr_matrix
+run_signals(ref, rows, grams, urls, weeks, slices, references, x=None) -> DataFrame
+UrlCache.build/take                              # per-URL signal inputs, reused across runs
+week_signals(ref, rows, grams, slice_name, reference, recent=None) -> dict[str, float]
 signals(ref, stream, slice_name, reference) -> dict[str, float]   # slice: risky | novel | whole
 # src/canary.py
 sample_canary(df, scores, novelty, ref, n, stratified_share, oversample, seed) -> DataFrame   # canary_kind
@@ -608,6 +625,8 @@ zscores(sig, null) -> dict;  drift_score(z, signals) -> float;  lf_drift(drift_b
 cusum_step(c, z, k) -> float
 cusum_series(z_series, k, h, reset_weeks=()) -> DataFrame           # cusum, alarm; resets after alarms
 calibrate_h(z_series_list, k, max_alarms_per_26w, rule="cusum", tol=0.01) -> float   # rule: cusum | threshold
+z_table(signal_table, ref_weeks, week_col) -> DataFrame   # wide z per slice/ref/signal, e1_drop
+detector_series(z, detector) -> Series   # LF | baseline:<sig> (ablations lf:<variant> in step 10)
 tier_alarms(signals_df, tier, thresholds, cfg) -> Series            # LF | LF+E1 | FUSED | baseline:<name>
 lead_time(sig, drop, max_lag, block, n_perm, seed) -> DataFrame
 # src/evaluate.py
