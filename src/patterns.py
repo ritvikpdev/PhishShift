@@ -98,16 +98,76 @@ def emerging_patterns(
     return out[cols].sort_values("growth", ascending=False).reset_index(drop=True)
 
 
-def focused_rules(tx, labels, min_class_support, max_len):
-    """Rules A => LABEL with class-conditional support. Built in step 7."""
-    raise NotImplementedError("design step 7")
+def focused_rules(
+    tx: list[frozenset], labels: np.ndarray, min_class_support: float, max_len: int
+) -> pd.DataFrame:
+    """Rules `A => label` for each class, with support measured within that class (design 4.2).
+
+    For each class c, FP-Growth on c's transactions at `min_class_support` proposes antecedents A;
+    each is scored on all transactions: n_a (rows with A), n_ac (rows with A and c), class_support,
+    confidence P(c | A), PMI log2(confidence / P(c)), and G2 with its p-value (A vs not A,
+    c vs not c).
+    """
+    labels = np.asarray(labels)
+    m, items = _one_hot(tx)
+    n = len(tx)
+    out = []
+    for c in np.unique(labels):  # loop over classes
+        in_c = labels == c
+        cand = mine_itemsets(
+            [t for t, k in zip(tx, in_c, strict=True) if k], min_class_support, max_len
+        )
+        if cand.empty:
+            continue
+        n_a = _support_counts(m, items, cand["itemsets"])
+        n_ac = _support_counts(m[in_c], items, cand["itemsets"])
+        n_c = int(in_c.sum())
+        conf = n_ac / np.maximum(n_a, 1)
+        g2, p = g2_test(n_ac, n_c, n_a - n_ac, n - n_c)
+        out.append(
+            pd.DataFrame(
+                {
+                    "antecedent": cand["itemsets"].to_numpy(),
+                    "consequent": c,
+                    "n_a": n_a,
+                    "n_ac": n_ac,
+                    "class_support": cand["support"].to_numpy(),
+                    "confidence": conf,
+                    "pmi": np.log2(np.maximum(conf, 1e-12) / (n_c / n)),
+                    "g2": g2,
+                    "p_value": p,
+                }
+            )
+        )
+    cols = [
+        "antecedent",
+        "consequent",
+        "n_a",
+        "n_ac",
+        "class_support",
+        "confidence",
+        "pmi",
+        "g2",
+        "p_value",
+    ]
+    rules = pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=cols)
+    log.info("focused rules: %d candidates over %d transactions", len(rules), n)
+    return rules[cols]
 
 
-def strong_rules(rules, conf, g2):
-    """Rules with confidence >= conf and G2 >= g2. Built in step 7."""
-    raise NotImplementedError("design step 7")
+def strong_rules(rules: pd.DataFrame, conf: float, g2: float) -> pd.DataFrame:
+    """Rules with confidence >= `conf` and G2 >= `g2`."""
+    return rules[(rules["confidence"] >= conf) & (rules["g2"] >= g2)].reset_index(drop=True)
 
 
-def matches_any(tx, antecedents) -> np.ndarray:
-    """Whether each transaction contains any antecedent. Built in step 7."""
-    raise NotImplementedError("design step 7")
+def matches_any(tx: list[frozenset], antecedents) -> np.ndarray:
+    """Whether each transaction contains at least one of `antecedents` (loop over antecedents)."""
+    m, items = _one_hot(tx)
+    col = {it: j for j, it in enumerate(items)}
+    hit = np.zeros(len(tx), dtype=bool)
+    for a in antecedents:
+        idx = [col[i] for i in a if i in col]
+        if len(idx) < len(a):
+            continue  # some item never occurs in these transactions
+        hit |= np.asarray(m[:, idx].sum(axis=1)).ravel() == len(idx)
+    return hit

@@ -76,6 +76,7 @@ action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_shar
 inject:
   global_k: 15
   min_family_size: 1000
+  max_family_share: 0.2   # a cluster holding more of all phishing is a catch-all, not a family
   onset_monitor_week: 5
   seeds: [0, 1, 2]
   schedules:

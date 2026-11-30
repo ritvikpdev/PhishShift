@@ -65,11 +65,13 @@ def split_url(urls: pd.Series) -> pd.DataFrame:
 
 
 def fit_bins(ref: pd.DataFrame) -> dict:
-    """Bins fitted on a reference window: length tertiles and TLD frequencies."""
+    """Bins fitted on a reference window: URL length and entropy tertiles, TLD frequencies."""
     parts = split_url(ref["url"])
     lengths = ref["url"].str.len()
+    entropy = pd.Series(shannon_entropy(ref["url"]))
     return {
         "len_tertiles": lengths.quantile([1 / 3, 2 / 3]).tolist(),
+        "entropy_tertiles": entropy.quantile([1 / 3, 2 / 3]).tolist(),
         "tld_freq": parts["tld"].value_counts(normalize=True).to_dict(),
     }
 
@@ -241,15 +243,27 @@ def token_vocab(urls: pd.Series, min_count: int) -> dict[str, set[str]]:
     return vocab
 
 
-def transactions(df: pd.DataFrame, bins: dict, vocab: dict[str, set[str]]) -> list[frozenset]:
-    """Item sets per URL: TLD, LEN tertile, SUBDOMAINS, HAS_QUERY, HAS_IP, HOST_TOK, PATH_TOK.
-
-    ENTROPY, KW and SHARED_HOST items arrive with the full feature set in step 6.
-    """
+def transactions(
+    df: pd.DataFrame,
+    bins: dict,
+    vocab: dict[str, set[str]],
+    keywords: list[str] = (),
+    shared_hosts: list[str] = (),
+) -> list[frozenset]:
+    """Item sets per URL (design 4.2): TLD, LEN and ENTROPY tertiles, SUBDOMAINS, HAS_QUERY,
+    HAS_IP, SHARED_HOST, KW (sensitive keywords), HOST_TOK and PATH_TOK (vocabulary tokens)."""
     p = split_url(df["url"])
     lo, hi = bins["len_tertiles"]
     length = df["url"].str.len()
     len_item = np.select([length <= lo, length <= hi], ["LEN=short", "LEN=mid"], "LEN=long")
+    e_lo, e_hi = bins.get("entropy_tertiles", (np.inf, np.inf))
+    ent = shannon_entropy(df["url"])
+    ent_item = np.select([ent <= e_lo, ent <= e_hi], ["ENTROPY=low", "ENTROPY=mid"], "ENTROPY=high")
+    shared = np.zeros(len(df), dtype=bool)
+    for h in shared_hosts:
+        shared |= (p["host"].eq(h) | p["host"].str.endswith("." + h)).to_numpy()
+    lower = df["url"].str.lower()
+    kw_items = [np.where(lower.str.contains(k, regex=False), f"KW={k}", "") for k in keywords]
     subs = p["host"].str.count(r"\.").sub(1).clip(lower=0, upper=3)
     sub_item = "SUBDOMAINS=" + subs.astype(str).str.replace("3", "3+")
     base = pd.DataFrame(
@@ -259,6 +273,9 @@ def transactions(df: pd.DataFrame, bins: dict, vocab: dict[str, set[str]]) -> li
             "sub": sub_item,
             "query": np.where(p["query"].ne(""), "HAS_QUERY", ""),
             "ip": np.where(p["host"].str.match(_IPV4), "HAS_IP", ""),
+            "entropy": ent_item,
+            "shared": np.where(shared, "SHARED_HOST", ""),
+            **{f"kw{i}": col for i, col in enumerate(kw_items)},
         },
         index=df.index,
     )

@@ -12,7 +12,7 @@ the earlier draft and why.
 - [x] 4 Full benign domain panel and static-set label checks
 - [x] 5 Warehouse, both backgrounds and modes, shortcut audit
 - [x] 6 Features, models, calibration, decay curve (H1)
-- [ ] 7 Rules and attack families
+- [x] 7 Rules and attack families
 - [ ] 8 All signals on slices and references
 - [ ] 9 Null, threshold calibration, tiers, real drift, lead time
 - [ ] 10 Core injection grid (headline, H2)
@@ -92,6 +92,15 @@ the earlier draft and why.
   benign sample (about 40 training domains) the fixed threshold gives about 21% FPR on unseen benign
   domains instead of 1%, and hgb is badly calibrated (threshold near 1.0, validation recall 0.48).
   Open: both must be re-read on the panel at the final rerun.
+- 2026-11-30 step 7: `make families` (292 s; `reports/rules_families.md`). Focused rules with
+  class-conditional support: 4,423 candidates, strong rules 1,295 phishing / 220 benign. Families
+  per 4-week block: 27 blocks, k mostly 15, silhouette median 0.080 (URL text clusters weakly),
+  median 3 links per step. Global k-means (k = 15): one catch-all cluster holds 47% of phishing, so
+  `inject.max_family_share` (20%) excludes it; picked families 1, 2, 3, 4, 5, 7, 9, 10, 11, 12
+  (2,735 to 14,915 URLs); bootstrap ARI 0.545; family ids written to dim_campaign. Finding: the top
+  rules split the classes on SUBDOMAINS (canonical benign URLs with a subdomain 0.1%, phishing
+  60.4%), because the index lookup matched each panel domain's exact host only. User decided option
+  A: collect benign URLs from subdomains too (next commit). Open: rules rerun on the new pool.
 
 ---
 
@@ -555,7 +564,8 @@ risky_slice(df, scores, cutoff) -> tuple[DataFrame, DataFrame]
 novel_slice(df, novelty, cutoff) -> tuple[DataFrame, DataFrame];  drop_labels(df) -> DataFrame
 # src/features.py
 fit_bins(ref) -> dict;  engineered(df, bins, keywords=None, shared_hosts=None) -> DataFrame  # 29 columns
-UrlVectorizer.fit/transform;  HashedNgrams.fit/transform;  transactions(df, bins, vocab) -> list[frozenset]
+UrlVectorizer.fit/transform;  HashedNgrams.fit/transform
+transactions(df, bins, vocab, keywords=(), shared_hosts=()) -> list[frozenset];  token_vocab(urls, min_count) -> dict
 # src/models.py
 FeaturePipe(kind, cfg, seed).fit/transform     # logreg: scaled engineered + TF-IDF; hgb: engineered + SVD
 train(df, kind, cfg, seed) -> TrainedModel
@@ -606,7 +616,9 @@ simulate_labels(df, flip_rate, seed) -> DataFrame;  budget_experiment(alarm_week
 recall_recovered(r_policy, r_none, r_oracle, min_gap) -> float | None
 run_policy(name, mode, cfg) -> DataFrame
 # src/inject.py
-global_families(phish, k, seed) -> Series;  pick_families(fam, weeks, n, min_size, seed) -> list[int]
+family_matrix(urls, cfg_features) -> csr_matrix   # L2-normalised hashed char TF-IDF
+global_families(phish, k, seed, cfg_features) -> Series
+pick_families(fam, weeks, n, min_size, seed, max_share=1.0) -> list[int]
 schedule(kind, rate, cfg) -> Series                                  # rate per monitored week
 inject(stream, donors, kind, rate, onset, cfg, seed) -> DataFrame    # adds is_injected; donors without replacement
 detection(alarms, onset, horizon) -> dict                            # detected, delay, censored_delay, pre_onset
@@ -696,6 +708,7 @@ action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_shar
 inject:
   global_k: 15
   min_family_size: 1000
+  max_family_share: 0.2   # a cluster holding more of all phishing is a catch-all, not a family
   onset_monitor_week: 5
   seeds: [0, 1, 2]
   schedules:

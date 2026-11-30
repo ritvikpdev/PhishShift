@@ -23,6 +23,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make benign` | Benign pool tables, projected reuse, HF/UCI label checks; `reports/benign_pool.md` |
 | `make warehouse` | DuckDB warehouse, streams for both backgrounds and modes, leakage checks, shortcut audit |
 | `make models` | Train once on 8 weeks, weekly decay with CIs, H1 statistic, decay figure |
+| `make families` | Strong rules, families per block and global families (writes family ids to the warehouse) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -51,7 +52,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 4 | Benign domain panel, label checks | Done (provisional numbers) | `make benign`: [report](reports/benign_pool.md); rerun on the full panel |
 | 5 | Warehouse, streams, shortcut audit | Done (provisional numbers) | `make warehouse`: [report](reports/warehouse_streams.md); audit ROC-AUC 0.642 after scoping to URLs with a path |
 | 6 | Models and decay curve (H1) | Done (provisional numbers) | `make models`: [report](reports/decay.md); FPR on unseen benign is about 21% until the panel arrives |
-| 7 | Rules and attack families | | |
+| 7 | Rules and attack families | Done | `make families`: [report](reports/rules_families.md); 10 families picked for injection |
 | 8 | Signals | | |
 | 9 | Detection, threshold calibration | | |
 | 10 | Core injection grid (H2, headline) | | |

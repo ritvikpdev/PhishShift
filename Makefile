@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -72,6 +72,12 @@ reports/decay.md: scripts/run_06_models.py config.yaml $(SRC) reports/warehouse_
 	$(PY) -m scripts.run_06_models
 
 models: reports/decay.md  ## Step 6: train once, measure weekly decay, H1 statistic
+
+# Step 7: rules, families, global families for injection (writes family ids to the warehouse)
+reports/rules_families.md: scripts/run_07_rules_families.py config.yaml $(SRC) reports/warehouse_streams.md | $(VENV)/.installed
+	$(PY) -m scripts.run_07_rules_families
+
+families: reports/rules_families.md  ## Step 7: strong rules, block and global families
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)
