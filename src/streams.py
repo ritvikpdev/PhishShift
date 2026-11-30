@@ -81,11 +81,208 @@ def build_stream(
     return stream
 
 
+def cycle_draws(n_pool: int, sizes: list[int], rng: np.random.Generator) -> list[np.ndarray]:
+    """Index draws into a pool of `n_pool`, one per entry of `sizes`, in order.
+
+    Without replacement until the pool is exhausted, then a fresh permutation, so every index's use
+    count differs by at most 1. No draw repeats an index; a draw larger than the pool is capped.
+    """
+    out, perm, pos = [], rng.permutation(n_pool), 0
+    for size in sizes:
+        size = min(int(size), n_pool)
+        if pos + size <= n_pool:
+            out.append(perm[pos : pos + size])
+            pos += size
+            continue
+        head = perm[pos:]
+        fresh = rng.permutation(n_pool)
+        fresh = np.concatenate([fresh[~np.isin(fresh, head)], fresh[np.isin(fresh, head)]])
+        need = size - len(head)
+        out.append(np.concatenate([head, fresh[:need]]))
+        perm, pos = fresh, need
+    return out
+
+
+_PHISH_ALL_SQL = """
+SELECT f.url_key, u.url_canonical AS url, f.label, f.week_key, f.campaign_key, f.domain_key,
+       f.crawl_id, c.family_id
+FROM fact_url_observation f
+JOIN dim_url u USING (url_key)
+JOIN dim_source s USING (source_key)
+JOIN dim_campaign c USING (campaign_key)
+WHERE s.source_name = ? AND f.label = 1
+ORDER BY f.url_key
+"""
+_BENIGN_ALL_SQL = """
+SELECT f.url_key, u.url_canonical AS url, f.label, f.campaign_key, f.domain_key, f.crawl_id,
+       d.benign_group
+FROM fact_url_observation f
+JOIN dim_url u USING (url_key)
+JOIN dim_source s USING (source_key)
+JOIN dim_domain d USING (domain_key)
+WHERE s.source_name = ? AND f.label = 0
+ORDER BY f.url_key
+"""
+
+
+def _benign_weeks(
+    pool: pd.DataFrame, sizes: list[int], weeks: list, rng: np.random.Generator
+) -> pd.DataFrame:
+    """Concatenate cycled draws from `pool`, labelled with `weeks`."""
+    if pool.empty:
+        return pool.assign(week=pd.Series(dtype="int64"))
+    parts = [
+        pool.iloc[idx].assign(week=w)
+        for idx, w in zip(cycle_draws(len(pool), sizes, rng), weeks, strict=True)
+    ]
+    short = sum(max(0, s - len(pool)) for s in sizes)
+    if short:
+        log.warning(
+            "benign pool of %d is smaller than a week's draw; %d draws capped", len(pool), short
+        )
+    return pd.concat(parts, ignore_index=True)
+
+
+def build_chronological_run(
+    con,
+    mode: str,
+    cfg: dict,
+    seed: int,
+    week_keys: list[int],
+    view: str = "monitored",
+    phish_per_week: int | None = None,
+    phish_source: str = "OpenPhish",
+    benign_source: str = "CommonCrawl",
+) -> pd.DataFrame:
+    """Consecutive weeks of one view, with benign reuse under control (design 2.4).
+
+    Like `build_stream` per week, but each crawl's benign pool is drawn without replacement across
+    the run's weeks until exhausted, then cycled. `phish_per_week` overrides the mode's count.
+    """
+    if view not in VIEWS:
+        raise ValueError(f"view must be one of {list(VIEWS)}, got {view!r}")
+    m = cfg["modes"][mode]
+    n_phish = phish_per_week or m["phish_per_week"]
+    phish = []
+    for w in week_keys:  # loop over weeks
+        rng = np.random.default_rng([seed, int(w)])
+        p = con.execute(_PHISH_SQL, [phish_source, int(w)]).df()
+        phish.append(_take(p, min(n_phish, len(p)), rng, f"week {w} phishing"))
+    phish = pd.concat(phish, ignore_index=True)
+    blend = (
+        con.execute("SELECT week_key, crawl_a, crawl_b, blend_weight_a FROM dim_week")
+        .df()
+        .set_index("week_key")
+        .loc[list(week_keys)]
+    )
+    n_week = phish.groupby("week_key").size().reindex(week_keys, fill_value=0) * m["benign_ratio"]
+    n_a = np.where(
+        blend["crawl_a"] == blend["crawl_b"], n_week, np.rint(n_week * blend["blend_weight_a"])
+    )
+    demand = pd.DataFrame(
+        {
+            "week_key": list(week_keys) * 2,
+            "crawl": list(blend["crawl_a"]) + list(blend["crawl_b"]),
+            "n": list(n_a.astype(int)) + list((n_week.to_numpy() - n_a).astype(int)),
+        }
+    )
+    demand = demand[demand["n"] > 0]
+    benign = con.execute(_BENIGN_ALL_SQL, [benign_source]).df()
+    benign = benign[benign["benign_group"] == VIEWS[view]].drop(columns="benign_group")
+    rng = np.random.default_rng([seed, 0])
+    parts = []
+    for crawl, d in demand.groupby("crawl", sort=True):  # loop over crawls
+        pool = benign[benign["crawl_id"] == crawl].reset_index(drop=True)
+        drawn = _benign_weeks(pool, d["n"].tolist(), d["week_key"].tolist(), rng)
+        parts.append(drawn.rename(columns={"week": "week_key"}))
+    out = pd.concat([phish, *parts], ignore_index=True)
+    out["week_key"] = out["week_key"].astype("int64")
+    order = np.random.default_rng([seed, 1]).permutation(len(out))
+    return out.iloc[order].sort_values("week_key", kind="stable").reset_index(drop=True)
+
+
 def build_stationary_run(
     con, mode: str, cfg: dict, base_seed: int, seed: int, exclude_families: tuple = ()
 ) -> dict[str, pd.DataFrame]:
-    """Stationary background run (design 2.5). Built in step 5."""
-    raise NotImplementedError("design step 5")
+    """Stationary background run (design 2.5): keys `training` and `monitored`.
+
+    Phishing campaigns (minus `exclude_families`) are assigned whole to synthetic weeks
+    1..train+ref+monitor. `base_seed` fixes the training weeks' campaigns and benign draws (and the
+    anchor's), so one retrain serves every `seed`; `seed` re-draws the reference and monitored weeks
+    from the rest. Benign: train-group URLs for the training view, eval-group for the monitored
+    view, all crawls pooled, cycled without replacement. Column `synthetic_week`.
+    """
+    lay, m = cfg["layout"], cfg["modes"][mode]
+    n_train, n_total = (
+        lay["train_weeks"],
+        lay["train_weeks"] + lay["ref_weeks"] + lay["monitor_weeks"],
+    )
+    bpw = m["phish_per_week"] * m["benign_ratio"]
+    phish = con.execute(_PHISH_ALL_SQL, ["OpenPhish"]).df()
+    if exclude_families:
+        drop = phish["family_id"].isin(list(exclude_families))
+        log.info(
+            "stationary: %d phishing in, %d dropped (excluded families)", len(phish), drop.sum()
+        )
+        phish = phish[~drop]
+    camps = np.sort(phish["campaign_key"].unique())
+    base = np.random.default_rng([base_seed, 1])
+    week_of = pd.Series(base.integers(1, n_total + 1, size=len(camps)), index=camps)
+    later = week_of > n_train
+    week_of[later] = np.random.default_rng([seed, 1]).integers(
+        n_train + 1, n_total + 1, later.sum()
+    )
+    phish = phish.assign(synthetic_week=phish["campaign_key"].map(week_of).to_numpy())
+
+    def subsample(rows: pd.DataFrame, s: int) -> pd.DataFrame:
+        r = np.random.default_rng([s, 2])
+        key = rows.assign(_r=r.random(len(rows))).sort_values(["synthetic_week", "_r"])
+        return key.groupby("synthetic_week").head(m["phish_per_week"]).drop(columns="_r")
+
+    train_ph = subsample(phish[phish["synthetic_week"] <= n_train], base_seed)
+    later_ph = subsample(phish[phish["synthetic_week"] > n_train], seed)
+    benign = con.execute(_BENIGN_ALL_SQL, ["CommonCrawl"]).df()
+
+    def benign_for(group: str, weeks: list[int], s: int) -> pd.DataFrame:
+        pool = (
+            benign[benign["benign_group"] == group]
+            .drop(columns="benign_group")
+            .reset_index(drop=True)
+        )
+        drawn = _benign_weeks(pool, [bpw] * len(weeks), weeks, np.random.default_rng([s, 3]))
+        return drawn.rename(columns={"week": "synthetic_week"})
+
+    train_weeks = list(range(1, n_train + 1))
+    later_weeks = list(range(n_train + 1, n_total + 1))
+    training = pd.concat([train_ph, benign_for("train", train_weeks, base_seed)], ignore_index=True)
+    training = training.drop_duplicates("url_key")
+    monitored = pd.concat(
+        [
+            train_ph,
+            later_ph,
+            benign_for("eval", train_weeks, base_seed),
+            benign_for("eval", later_weeks, seed),
+        ],
+        ignore_index=True,
+    ).sort_values(["synthetic_week", "url_key"], kind="stable")
+
+    def tidy(df: pd.DataFrame) -> pd.DataFrame:
+        df = df.drop(columns=["family_id", "week_key"], errors="ignore")
+        return df.assign(synthetic_week=df["synthetic_week"].astype("int64"))
+
+    training, monitored = tidy(training), tidy(monitored)
+    log.info(
+        "stationary run (base %d, seed %d): training %d rows, monitored %d rows over %d weeks",
+        base_seed,
+        seed,
+        len(training),
+        len(monitored),
+        n_total,
+    )
+    return {
+        "training": training.reset_index(drop=True),
+        "monitored": monitored.reset_index(drop=True),
+    }
 
 
 def reuse_factor(stream: pd.DataFrame) -> float:

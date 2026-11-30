@@ -20,6 +20,7 @@ modes:
               chronological_phish_per_week: 100}  # sprint: keeps chronological benign reuse in cap
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
+scope: {path_bearing_only: true}   # both classes: only URLs with a non-root path or a query
 benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50,
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
          blend: two_nearest_crawls, max_reuse: 3.0,

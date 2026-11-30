@@ -10,7 +10,7 @@ the earlier draft and why.
 - [x] 2 Walking skeleton: 16 weeks end to end
 - [x] 3 Full phishing timelines and campaigns
 - [x] 4 Full benign domain panel and static-set label checks
-- [ ] 5 Warehouse, both backgrounds and modes, shortcut audit
+- [x] 5 Warehouse, both backgrounds and modes, shortcut audit
 - [ ] 6 Features, models, calibration, decay curve (H1)
 - [ ] 7 Rules and attack families
 - [ ] 8 All signals on slices and references
@@ -74,6 +74,16 @@ the earlier draft and why.
   0 = phishing (25.1% vs 0.1%), matching the UCI page's current text (its edit history says the
   opposite). Both stored as 1 = phishing in data/interim/static/. Open: rerun when the planned crawls
   are in (`benign.source: panel`).
+- 2026-11-30 step 5: `make warehouse` (5 s; `reports/warehouse_streams.md`; DuckDB in
+  data/processed/phishshift.duckdb; streams in data/processed/streams/, partitioned by week).
+  `build_stationary_run` and the run-level `build_chronological_run` (benign drawn without
+  replacement across weeks, then cycled) are built; every chronological week builds for both modes
+  and views, and one stationary run per mode. No campaign and no benign domain is shared between
+  training and evaluation rows in any run. Shortcut audit failed first (ROC-AUC 0.795: root-only
+  URLs were 0.2% of benign, 43% of phishing, an artifact of the benign selection); user decided
+  option A: both classes restricted to URLs with a path or query (`scope.path_bearing_only`), audit
+  0.642, within [0.50, 0.70]; 201,845 phishing URLs remain. Reuse and ratios are provisional (step 1
+  benign sample only). Open: measured reuse and ratios on the panel at the final rerun.
 
 ---
 
@@ -194,6 +204,12 @@ window.
   never reported as findings.
 - Each benign URL is assigned to its earliest crawl only. Drop benign domains whose identity ever appears
   as a phishing identity (shared-hosting platforms are keyed by full host).
+
+**Scope: path-bearing URLs only (decided 2026-11-30 after the step 5 shortcut audit).** Benign URLs
+were selected preferring a non-root path (2.3), so root-only URLs (`host/`) were 0.2% of benign but
+43% of phishing: a collection artifact the models could learn (audit ROC-AUC 0.795 with all URLs,
+0.642 with path-bearing URLs only). Both classes are therefore restricted to URLs with a non-root
+path or a query, at warehouse load. 54% of phishing remains (at least 298 a week).
 
 ### 2.4 Weekly streams (chronological background)
 - **Two modes:**
@@ -520,6 +536,7 @@ load_static_set(name, cfg) -> DataFrame;  label_check(df, tranco, top, known_phi
 phishing_value(check) -> object;  normalise(df, phish_value) -> DataFrame;  save_static_set(name, df, cfg)
 # src/warehouse.py
 create_schema(con);  load_star_schema(con, phish, benign, cfg);  week_blend(cfg, crawls) -> DataFrame
+path_bearing(df, what) -> DataFrame   # scope filter applied by load_star_schema
 # src/streams.py
 build_stream(con, week_key, mode, cfg, seed, view="monitored", phish_source="OpenPhish",
              benign_source="CommonCrawl") -> DataFrame                      # view: monitored | training
@@ -611,6 +628,7 @@ modes:
               chronological_phish_per_week: 100}  # sprint: keeps chronological benign reuse in cap
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
+scope: {path_bearing_only: true}   # both classes: only URLs with a non-root path or a query
 benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50,
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
          blend: two_nearest_crawls, max_reuse: 3.0,
@@ -749,6 +767,8 @@ completes in under 2 minutes).
   variety to the panel's sites with pages (about half of `panel_domains`, so about 1,500).
 - OpenPhish is thinned to two snapshots a day for the whole window, so phishing URLs that live less
   than about 12 h are under-represented throughout (but equally so before and after 2025-06-03).
+- Results cover URLs with a path or query; bare-domain phishing (`host/`, 46% of OpenPhish URLs) is
+  out of scope, because benign collection could not represent root URLs fairly.
 - Inputs are URL strings plus optional registry data.
 - Injected drift is simulated.
 - The OpenPhish public feed is a capped sample and is itself the output of OpenPhish's own detector.

@@ -21,6 +21,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make skeleton` | Run every stage once on the first 16 weeks (no network); `reports/skeleton/` |
 | `make timelines` | OpenPhish + Phishing.Database timelines and campaigns; `reports/phishing_timelines.md` |
 | `make benign` | Benign pool tables, projected reuse, HF/UCI label checks; `reports/benign_pool.md` |
+| `make warehouse` | DuckDB warehouse, streams for both backgrounds and modes, leakage checks, shortcut audit |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -47,7 +48,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 2 | Walking skeleton | Done | `make skeleton`: every stage once on 16 weeks; [weekly table](reports/skeleton/weekly_table.md) |
 | 3 | Phishing timelines and campaigns | Done | `make timelines`: [report](reports/phishing_timelines.md) |
 | 4 | Benign domain panel, label checks | Done (provisional numbers) | `make benign`: [report](reports/benign_pool.md); rerun on the full panel |
-| 5 | Warehouse, streams, shortcut audit | | |
+| 5 | Warehouse, streams, shortcut audit | Done (provisional numbers) | `make warehouse`: [report](reports/warehouse_streams.md); audit ROC-AUC 0.642 after scoping to URLs with a path |
 | 6 | Models and decay curve (H1) | | |
 | 7 | Rules and attack families | | |
 | 8 | Signals | | |
@@ -61,7 +62,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 262 passing (about 6 s), including a contract test that every function in design section 5
+Tests: 269 passing (about 6 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
@@ -91,6 +92,9 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   (gap doubles per 503, capped at 5 s). `max_retries` raised from 5 to 8.
 - `data_log.csv` keys files by path under `data/raw` (every crawl has a file named `cluster.idx`).
 - 26 crawls instead of 25: CC-MAIN-2026-47 was published after the design was written.
+- **Scope: URLs with a path or query only, both classes** (`scope.path_bearing_only`). Root-only URLs
+  were 0.2% of benign but 43% of phishing (a collection artifact); with them the shortcut audit
+  failed (0.795), without them it passes (0.642). Bare-domain phishing is out of scope.
 - Skeleton scaled down: step 1 benign sample (200 domains), 11 phishing a week at 1:100, layout
   4 train / 4 reference / 8 monitored weeks.
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes

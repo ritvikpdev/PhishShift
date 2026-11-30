@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -60,6 +60,12 @@ reports/benign_pool.md: scripts/run_04_benign.py config.yaml $(SRC) | $(VENV)/.i
 	$(PY) -m scripts.run_04_benign
 
 benign: reports/benign_pool.md  ## Step 4: benign pool + reuse projection + HF/UCI label checks
+
+# Step 5: warehouse, streams for both backgrounds and modes, shortcut audit (no network)
+reports/warehouse_streams.md: scripts/run_05_warehouse.py config.yaml $(SRC) reports/phishing_timelines.md | $(VENV)/.installed
+	$(PY) -m scripts.run_05_warehouse
+
+warehouse: reports/warehouse_streams.md  ## Step 5: DuckDB warehouse, streams, leakage checks, audit
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

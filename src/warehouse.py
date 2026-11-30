@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from src.features import split_url
 from src.log import get_logger
 from src.url_parser import componentize
 
@@ -90,15 +91,26 @@ def week_blend(cfg: dict, crawls: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def path_bearing(df: pd.DataFrame, what: str) -> pd.DataFrame:
+    """Rows whose URL has a non-root path or a query (study scope, decided 2026-11-30)."""
+    parts = split_url(df["url"])
+    keep = ~(parts["path"].isin(["", "/"]) & parts["query"].eq(""))
+    log.info("scope %s: %d in, %d dropped (root-only URL)", what, len(df), (~keep).sum())
+    return df[keep]
+
+
 def load_star_schema(con, phish: pd.DataFrame, benign: pd.DataFrame, cfg: dict) -> None:
     """Load phishing and benign observations into the schema.
 
     phish: url (canonical), first_seen, last_seen, n_snapshots, campaign, week_key, weeks_spanned,
     source_name. benign: url (canonical), domain, crawl_id, crawl_midpoint, benign_group, bucket,
-    source_name. Benign URLs keep their earliest crawl; benign domains whose identity ever appears
-    as a phishing identity are dropped.
+    source_name. With `scope.path_bearing_only`, root-only URLs of both classes are dropped first.
+    Benign URLs keep their earliest crawl; benign domains whose identity ever appears as a phishing
+    identity are dropped.
     """
     shared = cfg["shared_hosts"]
+    if cfg["scope"]["path_bearing_only"]:
+        phish, benign = path_bearing(phish, "phishing"), path_bearing(benign, "benign")
     p = phish.reset_index(drop=True).copy()
     b = benign.reset_index(drop=True).copy()
     pc, bc = _components(p["url"]), _components(b["url"])

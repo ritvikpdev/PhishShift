@@ -1,0 +1,104 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "warehouse": {
+    "0": 3769,
+    "1": 201845
+  },
+  "runs": {
+    "chronological realistic": {
+      "weeks": 107,
+      "phish_min": 100,
+      "phish_median": 100.0,
+      "benign_min": 1174,
+      "benign_median": 1174.0,
+      "ratio_median": 11.74,
+      "phish_per_week_target": 100,
+      "reuse": 99.0,
+      "shared_campaigns": 0,
+      "shared_benign_domains": 0
+    },
+    "stationary realistic": {
+      "weeks": 46,
+      "phish_min": 200,
+      "phish_median": 200.0,
+      "benign_min": 2340,
+      "benign_median": 2340.0,
+      "ratio_median": 11.7,
+      "phish_per_week_target": 200,
+      "reuse": 38.0,
+      "shared_campaigns": 0,
+      "shared_benign_domains": 0
+    },
+    "chronological dev": {
+      "weeks": 107,
+      "phish_min": 298,
+      "phish_median": 1500.0,
+      "benign_min": 1174,
+      "benign_median": 1174.0,
+      "ratio_median": 0.7826666666666666,
+      "phish_per_week_target": 1500,
+      "reuse": 99.0,
+      "shared_campaigns": 0,
+      "shared_benign_domains": 0
+    },
+    "stationary dev": {
+      "weeks": 46,
+      "phish_min": 1500,
+      "phish_median": 1500.0,
+      "benign_min": 2340,
+      "benign_median": 2340.0,
+      "ratio_median": 1.56,
+      "phish_per_week_target": 1500,
+      "reuse": 38.0,
+      "shared_campaigns": 0,
+      "shared_benign_domains": 0
+    }
+  },
+  "audit_auc": 0.6415757602459419,
+  "form_rates": {
+    "0": {
+      "https": 0.959,
+      "root_path": 0.0,
+      "trailing_slash": 0.295,
+      "has_query": 0.279
+    },
+    "1": {
+      "https": 0.777,
+      "root_path": 0.0,
+      "trailing_slash": 0.293,
+      "has_query": 0.129
+    }
+  },
+  "audit_range": [
+    0.5,
+    0.7
+  ],
+  "max_reuse": 3.0
+}

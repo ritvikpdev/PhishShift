@@ -101,3 +101,26 @@ def test_week_blend_brackets_crawls(con):
     assert (mid["crawl_a"], mid["crawl_b"]) == ("CC-A", "CC-B") and 0 < mid["blend_weight_a"] < 1
     late = w.iloc[-1]
     assert late["crawl_a"] == late["crawl_b"] == "CC-B" and late["blend_weight_a"] == 1
+
+
+def test_scope_drops_root_only_urls_of_both_classes(tmp_path):
+    cfg = small_cfg(tmp_path)
+    phish = _phish(4)
+    phish.loc[0, "url"] = "http://root-only.xyz/"
+    benign = benign_frame(5, 2, CRAWLS, seed=0).assign(source_name="CommonCrawl")
+    benign["url"] = benign["url"].map(canonicalize)
+    benign.loc[0, "url"] = "https://site0.com/"
+    benign.loc[1, "url"] = "https://site0.com/?q=1"  # a query keeps it in scope
+    c = duckdb.connect()
+    warehouse.create_schema(c)
+    warehouse.load_star_schema(c, phish, benign, cfg)
+    urls = set(c.execute("SELECT url_canonical FROM dim_url").df()["url_canonical"])
+    assert "http://root-only.xyz/" not in urls and "https://site0.com/" not in urls
+    assert "https://site0.com/?q=1" in urls
+    cfg["scope"]["path_bearing_only"] = False
+    c2 = duckdb.connect()
+    warehouse.create_schema(c2)
+    warehouse.load_star_schema(c2, phish, benign, cfg)
+    assert "http://root-only.xyz/" in set(
+        c2.execute("SELECT url_canonical FROM dim_url").df()["url_canonical"]
+    )
