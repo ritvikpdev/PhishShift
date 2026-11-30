@@ -1,11 +1,14 @@
 """Phishing timelines from feed git history (design 2.2): snapshots, first/last seen, weeks."""
 
 import subprocess
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from src.gitrepo import commits
 from src.log import get_logger
 
 log = get_logger("timeline")
@@ -55,43 +58,51 @@ def select_snapshots(
     return picked[~empty][["commit", "committed_at", "slot"]].reset_index(drop=True)
 
 
-def _read_blobs(repo: str | Path, specs: list[str]) -> list[bytes | None]:
-    """Contents of `rev:path` specs through one `git cat-file --batch` process (None if missing)."""
-    proc = subprocess.run(
+def iter_blobs(repo: str | Path, specs: list[str]) -> Iterator[bytes | None]:
+    """Contents of `rev:path` specs, one at a time, from one `git cat-file --batch` process.
+
+    Yields None for a missing spec (for example a path deleted in that commit). Streams, so memory
+    holds one blob at a time.
+    """
+    proc = subprocess.Popen(
         ["git", "-C", str(repo), "cat-file", "--batch"],
-        input=("\n".join(specs) + "\n").encode(),
-        capture_output=True,
-        check=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
     )
-    out, pos, blobs = proc.stdout, 0, []
+
+    def feed() -> None:
+        proc.stdin.write(("\n".join(specs) + "\n").encode())
+        proc.stdin.close()
+
+    writer = threading.Thread(target=feed, daemon=True)
+    writer.start()
     for _ in specs:
-        end = out.index(b"\n", pos)
-        header = out[pos:end].split()
-        pos = end + 1
-        if header[-1] == b"missing":
-            blobs.append(None)
+        header = proc.stdout.readline().split()
+        if not header or header[-1] in (b"missing", b"ambiguous"):
+            yield None
             continue
-        size = int(header[2])
-        blobs.append(out[pos : pos + size])
-        pos += size + 1  # content is followed by a newline
-    return blobs
+        blob = proc.stdout.read(int(header[2]))
+        proc.stdout.read(1)  # trailing newline after the content
+        yield blob
+    writer.join()
+    proc.stdout.close()
+    if proc.wait() != 0:
+        raise RuntimeError(f"git cat-file failed in {repo}")
 
 
-def build_timeline(repo: str | Path, path: str, snapshots: pd.DataFrame) -> pd.DataFrame:
-    """Per raw URL line across `snapshots`: url_raw, first_seen, last_seen, n_snapshots."""
-    blobs = _read_blobs(repo, [f"{c}:{path}" for c in snapshots["commit"]])
-    lines, times = [], []
-    for blob, ts in zip(blobs, snapshots["committed_at"], strict=True):
+def _timeline(repo: str | Path, specs: list[str], times: pd.Series) -> pd.DataFrame:
+    """url_raw, first_seen, last_seen, n_snapshots over the blobs of `specs` seen at `times`."""
+    lines, stamps = [], []
+    for blob, ts in zip(iter_blobs(repo, specs), times, strict=True):
         if blob is None:
             continue
-        rows = [x.strip() for x in blob.decode("utf-8", "replace").splitlines()]
-        rows = [x for x in rows if x]
+        rows = blob.decode("utf-8", "replace").split()
         lines.extend(rows)
-        times.append(np.full(len(rows), ts.value, dtype="int64"))
+        stamps.append(np.full(len(rows), ts.value, dtype="int64"))
     long = pd.DataFrame(
         {
             "url_raw": pd.Series(lines, dtype=str),
-            "seen": pd.to_datetime(np.concatenate(times) if times else [], utc=True),
+            "seen": pd.to_datetime(np.concatenate(stamps) if stamps else [], utc=True),
         }
     )
     out = (
@@ -99,18 +110,49 @@ def build_timeline(repo: str | Path, path: str, snapshots: pd.DataFrame) -> pd.D
         .agg(first_seen="min", last_seen="max", n_snapshots="size")
         .reset_index()
     )
-    log.info("timeline: %d snapshots, %d lines, %d distinct URLs", len(blobs), len(long), len(out))
+    log.info("timeline: %d blobs, %d lines, %d distinct URLs", len(specs), len(long), len(out))
     return out
 
 
+def build_timeline(repo: str | Path, path: str, snapshots: pd.DataFrame) -> pd.DataFrame:
+    """Per raw URL across `snapshots` of one file: url_raw, first_seen, last_seen, n_snapshots."""
+    specs = [f"{c}:{path}" for c in snapshots["commit"]]
+    return _timeline(repo, specs, snapshots["committed_at"])
+
+
+def build_file_timeline(repo: str | Path, history: pd.DataFrame) -> pd.DataFrame:
+    """Like `build_timeline` over (commit, committed_at, path) rows, for feeds split over files."""
+    specs = (history["commit"] + ":" + history["path"]).tolist()
+    return _timeline(repo, specs, history["committed_at"])
+
+
 def snapshot_sizes(repo: str | Path, path: str) -> pd.DataFrame:
-    """URLs per snapshot for every commit of `path` (cap-change detection). Built in step 3."""
-    raise NotImplementedError("design step 3")
+    """URLs per snapshot for every commit of `path`: commit, committed_at, n_urls (streamed)."""
+    c = commits(repo, path)
+    sizes = [
+        0 if blob is None else len(blob.split())
+        for blob in iter_blobs(repo, [f"{x}:{path}" for x in c["commit"]])
+    ]
+    return c.assign(n_urls=sizes)
 
 
-def detect_cap_change(sizes: pd.DataFrame) -> pd.Timestamp | None:
-    """Date the feed's snapshot cap changed (500 -> 300). Built in step 3."""
-    raise NotImplementedError("design step 3")
+def detect_cap_change(sizes: pd.DataFrame, window_days: int) -> pd.Timestamp | None:
+    """Day the snapshot cap dropped, or None.
+
+    The cap is the typical daily maximum snapshot size. Compares the median daily maximum of the
+    first and last `window_days` days; if the cap fell, returns the day after the last day whose
+    maximum is above the midpoint between the two caps.
+    """
+    daily = sizes.set_index("committed_at")["n_urls"].resample("D").max().dropna()
+    if len(daily) < 2 * window_days:
+        return None
+    before = daily.iloc[:window_days].median()
+    after = daily.iloc[-window_days:].median()
+    if after >= before:
+        return None
+    mid = (before + after) / 2
+    last_high = daily[daily > mid].index.max()
+    return last_high + pd.Timedelta(days=1)
 
 
 def assign_week(ts: pd.Series) -> pd.Series:
@@ -133,3 +175,17 @@ def weekly_subsample(df: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
     out = order.groupby("week_key", sort=False).head(n).drop(columns="_r")
     log.info("weekly subsample: %d rows in, %d kept (n=%d per week)", len(df), len(out), n)
     return out
+
+
+def snapshot_coverage(snapshots: pd.DataFrame, hours_utc: list[int]) -> pd.DataFrame:
+    """Kept snapshots per ISO week vs the expected 7 x len(hours_utc): week_key, kept, empty."""
+    kept = assign_week(snapshots["slot"]).value_counts().sort_index()
+    out = kept.rename("kept").rename_axis("week_key").reset_index()
+    out["empty"] = 7 * len(hours_utc) - out["kept"]
+    return out
+
+
+def usable_weeks(counts: pd.Series, min_urls: int, max_factor: float) -> pd.Series:
+    """True for weeks with at least `min_urls` URLs and at most `max_factor` x the median week
+    (larger weeks are backlog dumps, not new links)."""
+    return (counts >= min_urls) & (counts <= max_factor * counts.median())

@@ -8,6 +8,16 @@
     ],
     "n_crawls": 2,
     "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
     "midpoint_span": [
       "2024-10-09",
       "2024-11-08"
@@ -39,8 +49,8 @@
   "benign_urls_loaded": 3780,
   "training_rows": 1477,
   "training_phishing": 44,
-  "threshold": 0.5923534631729126,
-  "r_val": 0.875,
+  "threshold": 0.650744616985321,
+  "r_val": 0.75,
   "alarms": {
     "s1": 0,
     "b1": 0
@@ -58,10 +68,10 @@
     "labels": 200,
     "phishing_labeled": 1,
     "recall": {
-      "none": 0.6363636363636364,
-      "policy": 0.5454545454545454,
-      "oracle": 0.5454545454545454
+      "none": 0.5227272727272727,
+      "policy": 0.4772727272727273,
+      "oracle": 0.6136363636363636
     },
-    "recall_recovered": null
+    "recall_recovered": -0.4999999999999994
   }
 }

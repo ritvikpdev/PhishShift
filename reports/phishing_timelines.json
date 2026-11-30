@@ -1,0 +1,814 @@
+{
+  "openphish": {
+    "commits_total": 12170,
+    "cap": {
+      "change_day": "2025-04-22",
+      "before": 500.0,
+      "after": 300.0
+    },
+    "snapshots_kept": 1478,
+    "weeks_with_empty_slots": 2,
+    "empty_slots": 21,
+    "urls": 375476,
+    "campaigns": 343272,
+    "campaigns_multi_url": 22294,
+    "urls_in_multi_url_campaigns": 54498,
+    "urls_moved_by_locking": 19382,
+    "largest_campaigns": [
+      {
+        "campaign": 135010,
+        "size": 337,
+        "weeks_spanned": 5,
+        "share": 0.0008975274052136488
+      },
+      {
+        "campaign": 149698,
+        "size": 312,
+        "weeks_spanned": 5,
+        "share": 0.000830945253491568
+      },
+      {
+        "campaign": 64847,
+        "size": 235,
+        "weeks_spanned": 7,
+        "share": 0.0006258722261875592
+      },
+      {
+        "campaign": 231270,
+        "size": 157,
+        "weeks_spanned": 7,
+        "share": 0.00041813591281466726
+      },
+      {
+        "campaign": 149697,
+        "size": 153,
+        "weeks_spanned": 5,
+        "share": 0.0004074827685391343
+      },
+      {
+        "campaign": 192516,
+        "size": 97,
+        "weeks_spanned": 2,
+        "share": 0.0002583387486816734
+      },
+      {
+        "campaign": 329144,
+        "size": 95,
+        "weeks_spanned": 2,
+        "share": 0.00025301217654390693
+      },
+      {
+        "campaign": 5341,
+        "size": 84,
+        "weeks_spanned": 2,
+        "share": 0.0002237160297861914
+      },
+      {
+        "campaign": 5342,
+        "size": 83,
+        "weeks_spanned": 2,
+        "share": 0.00022105274371730815
+      },
+      {
+        "campaign": 103507,
+        "size": 83,
+        "weeks_spanned": 23,
+        "share": 0.00022105274371730815
+      },
+      {
+        "campaign": 149703,
+        "size": 82,
+        "weeks_spanned": 4,
+        "share": 0.00021838945764842492
+      },
+      {
+        "campaign": 118,
+        "size": 79,
+        "weeks_spanned": 25,
+        "share": 0.00021039959944177525
+      },
+      {
+        "campaign": 74741,
+        "size": 76,
+        "weeks_spanned": 2,
+        "share": 0.00020240974123512554
+      },
+      {
+        "campaign": 80693,
+        "size": 76,
+        "weeks_spanned": 19,
+        "share": 0.00020240974123512554
+      },
+      {
+        "campaign": 64848,
+        "size": 74,
+        "weeks_spanned": 2,
+        "share": 0.00019708316909735908
+      },
+      {
+        "campaign": 26859,
+        "size": 69,
+        "weeks_spanned": 11,
+        "share": 0.00018376673875294294
+      },
+      {
+        "campaign": 149788,
+        "size": 68,
+        "weeks_spanned": 19,
+        "share": 0.0001811034526840597
+      },
+      {
+        "campaign": 225,
+        "size": 67,
+        "weeks_spanned": 10,
+        "share": 0.00017844016661517647
+      },
+      {
+        "campaign": 37838,
+        "size": 64,
+        "weeks_spanned": 8,
+        "share": 0.00017045030840852677
+      },
+      {
+        "campaign": 192531,
+        "size": 63,
+        "weeks_spanned": 2,
+        "share": 0.00016778702233964353
+      }
+    ]
+  },
+  "phishing_database": {
+    "file_versions": 1891,
+    "urls": 1651514,
+    "weeks_with_urls": 70,
+    "median_week": 2807.0,
+    "usable_weeks": 42,
+    "spike_weeks": {
+      "202517": 320878,
+      "202524": 146219,
+      "202550": 522225,
+      "202552": 501203
+    }
+  },
+  "needs": {
+    "needs": {
+      "realistic (stationary H2)": 200,
+      "realistic chronological": 100,
+      "dev": 1500
+    },
+    "weeks_short": {
+      "realistic (stationary H2)": 0,
+      "realistic chronological": 0,
+      "dev": 2
+    }
+  },
+  "weekly_counts": {
+    "202442": 6990,
+    "202443": 6541,
+    "202444": 6627,
+    "202445": 6044,
+    "202446": 5422,
+    "202447": 5162,
+    "202448": 5195,
+    "202449": 5648,
+    "202450": 4701,
+    "202451": 4701,
+    "202452": 4255,
+    "202501": 5075,
+    "202502": 5597,
+    "202503": 4999,
+    "202504": 4301,
+    "202505": 4421,
+    "202506": 5464,
+    "202507": 4440,
+    "202508": 4938,
+    "202509": 5289,
+    "202510": 4501,
+    "202511": 4675,
+    "202512": 4251,
+    "202513": 5102,
+    "202514": 4543,
+    "202515": 4309,
+    "202516": 4612,
+    "202517": 617,
+    "202518": 898,
+    "202519": 2944,
+    "202520": 3670,
+    "202521": 3360,
+    "202522": 3138,
+    "202523": 2847,
+    "202524": 2497,
+    "202525": 3046,
+    "202526": 2957,
+    "202527": 3035,
+    "202528": 2823,
+    "202529": 2601,
+    "202530": 3126,
+    "202531": 2894,
+    "202532": 2695,
+    "202533": 2483,
+    "202534": 3121,
+    "202535": 3083,
+    "202536": 2973,
+    "202537": 2892,
+    "202538": 4041,
+    "202539": 2965,
+    "202540": 2687,
+    "202541": 3129,
+    "202542": 3104,
+    "202543": 3295,
+    "202544": 2900,
+    "202545": 3262,
+    "202546": 3667,
+    "202547": 3803,
+    "202548": 3415,
+    "202549": 3114,
+    "202550": 3096,
+    "202551": 3151,
+    "202552": 3041,
+    "202601": 2920,
+    "202602": 2696,
+    "202603": 2868,
+    "202604": 2669,
+    "202605": 3497,
+    "202606": 3359,
+    "202607": 3531,
+    "202608": 2888,
+    "202609": 2536,
+    "202610": 2563,
+    "202611": 2115,
+    "202612": 2291,
+    "202613": 2947,
+    "202614": 2452,
+    "202615": 2639,
+    "202616": 2418,
+    "202617": 2855,
+    "202618": 2703,
+    "202619": 2836,
+    "202620": 3234,
+    "202621": 3768,
+    "202622": 3423,
+    "202623": 3198,
+    "202624": 2876,
+    "202625": 3259,
+    "202626": 2600,
+    "202627": 3473,
+    "202628": 3391,
+    "202629": 2931,
+    "202630": 3485,
+    "202631": 3636,
+    "202632": 3232,
+    "202633": 3501,
+    "202634": 3376,
+    "202635": 3208,
+    "202636": 2823,
+    "202637": 2438,
+    "202638": 2756,
+    "202639": 2592,
+    "202640": 2654,
+    "202641": 2455,
+    "202642": 3574,
+    "202643": 3239,
+    "202644": 3398
+  },
+  "snapshot_coverage": [
+    {
+      "week_key": 202442,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202443,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202444,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202445,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202446,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202447,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202448,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202449,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202450,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202451,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202452,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202501,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202502,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202503,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202504,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202505,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202506,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202507,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202508,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202509,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202510,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202511,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202512,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202513,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202514,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202515,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202516,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202517,
+      "kept": 2,
+      "empty": 12
+    },
+    {
+      "week_key": 202518,
+      "kept": 5,
+      "empty": 9
+    },
+    {
+      "week_key": 202519,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202520,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202521,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202522,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202523,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202524,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202525,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202526,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202527,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202528,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202529,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202530,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202531,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202532,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202533,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202534,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202535,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202536,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202537,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202538,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202539,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202540,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202541,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202542,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202543,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202544,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202545,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202546,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202547,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202548,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202549,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202550,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202551,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202552,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202601,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202602,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202603,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202604,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202605,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202606,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202607,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202608,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202609,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202610,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202611,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202612,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202613,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202614,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202615,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202616,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202617,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202618,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202619,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202620,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202621,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202622,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202623,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202624,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202625,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202626,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202627,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202628,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202629,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202630,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202631,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202632,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202633,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202634,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202635,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202636,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202637,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202638,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202639,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202640,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202641,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202642,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202643,
+      "kept": 14,
+      "empty": 0
+    },
+    {
+      "week_key": 202644,
+      "kept": 14,
+      "empty": 0
+    }
+  ],
+  "max_campaign_share": 0.01,
+  "replication_min": 300,
+  "replication_factor": 10
+}

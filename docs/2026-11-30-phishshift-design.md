@@ -8,7 +8,7 @@ the earlier draft and why.
 - [x] 0 Scaffold
 - [x] 1 Acquire and verify sources
 - [x] 2 Walking skeleton: 16 weeks end to end
-- [ ] 3 Full phishing timelines and campaigns
+- [x] 3 Full phishing timelines and campaigns
 - [ ] 4 Full benign domain panel and static-set label checks
 - [ ] 5 Warehouse, both backgrounds and modes, shortcut audit
 - [ ] 6 Features, models, calibration, decay curve (H1)
@@ -54,6 +54,16 @@ the earlier draft and why.
   in 5 s. Open: engineered has 22 of 29 features (entropies, digit run, token stats, shared host come
   in step 6); the skeleton's fixed-threshold FPR is about 6.5% because its validation set holds only
   about 300 benign URLs.
+- 2026-11-30 step 3: `make timelines` (21 s; peak 6.6 GB, from Phishing.Database's 15 M lines;
+  `reports/phishing_timelines.md`). OpenPhish: 12,170 commits thinned to 1,478 snapshots; 21 empty
+  slots, all in 2025-W17/W18 (an outage around the cap change); cap 500 -> 300 on 2025-04-22;
+  375,476 URLs in the window. MinHash + LSH (8 bands x 16 rows, pairs verified at Jaccard >= 0.85):
+  343,272 campaigns, largest 0.09% of URLs (limit 1%); locking moved 19,382 URLs; no campaign spans
+  two weeks. URLs per week: min 617, median 3,198; realistic (200) and chronological (100) never
+  short; dev (1,500) short only in 2025-W17/W18, which affects only dev chronological runs (outside
+  the sprint scope). Phishing.Database: link-file contents backfilled (sparse paths only, 110 MB);
+  1,651,514 URLs; 42 usable weeks; 4 backlog-dump weeks excluded. Open: Phishing.Database campaigns
+  are built with the replication (step 14).
 
 ---
 
@@ -139,6 +149,9 @@ window.
 - **Chaining guard:** connected components can chain into giant campaigns, which would backdate months of
   URLs to one week. Report the largest campaigns (size, share of all phishing, weeks spanned before
   locking). If any campaign holds more than `max_campaign_share` of all phishing URLs, stop and ask.
+- **Phishing.Database backlog dumps:** the split-folder layout starts on 2025-12-24 with files holding
+  over 100,000 links, a backlog rather than the last hour. Weeks with more than `max_week_factor` times
+  the median weekly count are unusable for replication.
 - Weeks are ISO, Monday start, UTC. The study window runs 2024-10-14 to 2026-11-01 (about 107 weeks).
 - Per-week fixed subsample, so the feed's cap change cannot look like drift.
 
@@ -470,10 +483,14 @@ domain_identity(components, shared_hosts) -> tuple[str, bool]
 # src/timeline.py
 select_snapshots(commits, hours_utc, tolerance_min) -> DataFrame   # nearest commit per 12 h slot
 build_timeline(repo, path, snapshots) -> DataFrame   # url_raw, first_seen, last_seen, n_snapshots
-snapshot_sizes(repo, path) -> DataFrame;  detect_cap_change(sizes) -> Timestamp | None
+build_file_timeline(repo, history) -> DataFrame       # same, over (commit, path) rows (split feeds)
+iter_blobs(repo, specs) -> Iterator[bytes | None]     # one git cat-file --batch process, streamed
+snapshot_sizes(repo, path) -> DataFrame;  detect_cap_change(sizes, window_days) -> Timestamp | None
 assign_week(ts) -> Series;  weekly_subsample(df, n, seed) -> DataFrame
 # src/campaigns.py
 campaign_groups(urls, shingle, threshold, num_perm, seed) -> Series     # LSH candidates verified by MinHash Jaccard
+shingle_ids(urls, k) -> tuple[ndarray, ndarray];  minhash_signatures(urls, k, num_perm, seed) -> ndarray
+lsh_params(threshold, num_perm) -> tuple[int, int]    # bands, rows
 lock_to_earliest(df) -> DataFrame;  campaign_report(df, top_n) -> DataFrame   # size, share, weeks_spanned
 # src/benign.py
 load_collinfo(cfg) -> list[dict]
@@ -576,7 +593,8 @@ sources:
 study: {start: 2024-10-14, end: 2026-11-01, label_delay_weeks: 4}
 layout: {train_weeks: 8, ref_weeks: 12, monitor_weeks: 26}   # chronological runs monitor to study end
 modes:
-  realistic: {phish_per_week: 200, benign_ratio: 100}     # headline
+  realistic: {phish_per_week: 200, benign_ratio: 100,     # headline
+              chronological_phish_per_week: 100}  # sprint: keeps chronological benign reuse in cap
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
 benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50,
@@ -586,8 +604,10 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          prune_unfound: true,        # after the first crawl, query only domains found earlier
          source: feasibility,        # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
          planned_crawls: 9}          # fetched first, evenly spaced, coarse to fine; then the rest
-phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60}   # OpenPhish harmonisation
-replication: {min_urls_per_week: 300, train_weeks: 8}
+phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhish harmonisation
+           cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
+replication: {min_urls_per_week: 300, train_weeks: 8,
+              max_week_factor: 10}   # weeks above 10x the median are backlog dumps: unusable
 verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
                docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]

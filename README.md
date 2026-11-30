@@ -19,6 +19,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make check-env` | Create data folders, record versions in `reports/env_check.json` |
 | `make acquire` | Download sources, run the benign feasibility test, write `reports/verification_report.md` |
 | `make skeleton` | Run every stage once on the first 16 weeks (no network); `reports/skeleton/` |
+| `make timelines` | OpenPhish + Phishing.Database timelines and campaigns; `reports/phishing_timelines.md` |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -43,7 +44,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 0 | Scaffold | Done | Tree, config, Makefile, base modules (config, log, datalog, net, gitrepo, runtime) |
 | 1 | Acquire and verify sources | Done | All sources downloaded; feasibility test: [report](reports/verification_report.md) |
 | 2 | Walking skeleton | Done | `make skeleton`: every stage once on 16 weeks; [weekly table](reports/skeleton/weekly_table.md) |
-| 3 | Phishing timelines and campaigns | | |
+| 3 | Phishing timelines and campaigns | Done | `make timelines`: [report](reports/phishing_timelines.md) |
 | 4 | Benign domain panel, label checks | | |
 | 5 | Warehouse, streams, shortcut audit | | |
 | 6 | Models and decay curve (H1) | | |
@@ -59,15 +60,16 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 240 passing (about 6 s), including a contract test that every function in design section 5
+Tests: 251 passing (about 6 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
 
 | Source | Measured |
 |---|---|
-| OpenPhish feed (git) | 15 MB clone; 12,170 commits to `feed.txt`, 2024-10-12 to 2026-11-30. Cadence changes on 2025-06-03: about every minute before, every 12 h after |
-| Phishing.Database (blobless git) | 34 MB, 2,775 commits; link files move from a top-level file to a split folder on 2025-12-23; 72 weeks with link commits |
+| OpenPhish feed (git) | 12,170 commits, 2024-10-12 to 2026-11-30. Cadence: about every minute until 2025-06-03, every 12 h after. Snapshot cap 500 -> 300 on 2025-04-22; outage in 2025-W17/W18 |
+| OpenPhish timeline (thinned to 00:00/12:00 UTC) | 1,478 snapshots; 375,476 URLs; 343,272 campaigns (largest 0.09%); 617 to 6,990 URLs a week (median 3,198) |
+| Phishing.Database (blobless git) | 2,775 commits; link files move to a split folder on 2025-12-23; 1.65 M URLs; 42 usable weeks (4 backlog-dump weeks excluded) |
 | Common Crawl | 26 crawls (2024-42 to 2026-47, one neighbour each side of the window); `cluster.idx` 116-123 MB per crawl; throttles with frequent 503s |
 | Tranco 2024-10-14 | 1,000,000 domains |
 | HuggingFace / UCI | 886,181 / 235,795 rows, as in the design; label conventions checked in step 4 |
