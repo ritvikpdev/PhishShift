@@ -1,7 +1,6 @@
 """Wall time and peak memory per build step, appended to reports/runtime.csv."""
 
 import csv
-import resource
 import sys
 import time
 from collections.abc import Iterator
@@ -16,7 +15,12 @@ log = get_logger("runtime")
 
 
 def peak_rss_mb() -> float:
-    """Peak resident memory of this process so far (ru_maxrss is bytes on macOS, KiB on Linux)."""
+    """Peak resident memory of this process so far (ru_maxrss is bytes on macOS, KiB on Linux;
+    NaN on Windows, which has no `resource` module)."""
+    try:
+        import resource
+    except ImportError:
+        return float("nan")
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     scale = 1 if sys.platform == "darwin" else 1024
     return peak * scale / 2**20

@@ -31,8 +31,18 @@ Python 3.15 and git. Everything runs through `make`:
 | `make stress` | Canary + FUSED tier, stress grid: slow, mixed, benign shift (H3) |
 | `make explain` | Theme recovery summary (themes are mined inside `make grid`) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
+| `make fetch-part PART=n` | One machine's share of the 9 planned crawls (3 machines on different networks) |
+| `make fetch-status` | Which planned crawls are finished, and which part each belongs to |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
+
+## Splitting the download over three machines
+
+The 9 planned Common Crawl crawls are split into three parts (`benign.fetch_parts`), each run on a
+machine with its own internet connection, because Common Crawl throttles per connection. Part 1
+(this Mac) fetches the first crawl; parts 2 and 3 start from its finished file. Splitting changes
+nothing in the results: later crawls only look up domains found in the first one. Plain-language
+guide for the helpers: [docs/DOWNLOAD_HELPERS.md](docs/DOWNLOAD_HELPERS.md).
 
 ## Running on another machine
 
@@ -103,7 +113,7 @@ lists (never committed, especially to a public repository) and grows to several 
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 341 passing (about 16 s), including a contract test that every function in design section 5
+Tests: 341 passing (about 15 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)

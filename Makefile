@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain fetch-part fetch-status
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -112,3 +112,10 @@ explain: reports/explain.md  ## Step 12: theme recovery (H4 part 1)
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)
 	$(PY) -m scripts.run_04_fetch_benign
+
+fetch-part: | $(VENV)/.installed  ## One machine's share of the crawls: make fetch-part PART=2
+	@test -n "$(PART)" || (echo "usage: make fetch-part PART=1|2|3" && exit 2)
+	$(PY) -m scripts.run_04_fetch_benign --part $(PART)
+
+fetch-status: | $(VENV)/.installed  ## Which planned crawls are finished, and which part each belongs to
+	$(PY) -m scripts.run_04_fetch_benign --status

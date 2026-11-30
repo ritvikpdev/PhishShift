@@ -410,3 +410,19 @@ def test_cc_urls_from_index_with_subdomains(cfg, fake_blocks):
     cfg["benign"]["include_subdomains"] = False
     out = benign.cc_urls_from_index("CC-TEST", pd.Series(["alpha.com"]), CLUSTER, cfg, seed=1)
     assert not out["surt"].str.contains("blog").any()
+
+
+def test_fetch_parts_cover_the_planned_crawls_once():
+    from src.config import load_config
+
+    cfg = load_config()
+    parts = {int(k): v for k, v in cfg["benign"]["fetch_parts"].items()}
+    flat = [c for v in parts.values() for c in v]
+    assert len(flat) == len(set(flat)) == cfg["benign"]["planned_crawls"]
+    assert sorted(parts) == [1, 2, 3] and all(len(v) == 3 for v in parts.values())
+    first = parts[1][0]
+    assert benign.part_crawls(cfg, 1) == parts[1]
+    for p in (2, 3):
+        assert benign.part_crawls(cfg, p) == [first, *parts[p]]
+    with pytest.raises(ValueError):
+        benign.part_crawls(cfg, 4)

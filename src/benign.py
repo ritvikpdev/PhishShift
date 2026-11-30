@@ -461,3 +461,17 @@ def reuse_projection(pool: pd.DataFrame, cfg: dict) -> pd.DataFrame:
                 }
             )
     return pd.DataFrame(rows)
+
+
+def part_crawls(cfg: dict, part: int) -> list[str]:
+    """Crawls one machine fetches for `benign.fetch_parts[part]`, in order.
+
+    Every part starts with the first planned crawl: part 1 fetches it; parts 2 and 3 only reread its
+    finished file, which gives them the domains to look up (later crawls query only domains found
+    earlier, so splitting the crawls changes nothing in the results).
+    """
+    parts = {int(k): v for k, v in cfg["benign"]["fetch_parts"].items()}
+    if part not in parts:
+        raise ValueError(f"part must be one of {sorted(parts)}, got {part}")
+    first = parts[1][0]
+    return [first] + [c for c in parts[part] if c != first]

@@ -149,6 +149,12 @@ the earlier draft and why.
   30% / 57% / 73% at 10% / 20% / 40%. Finding: the signature (top items by growth) favours rare
   TLDs, so a theme can isolate the family perfectly yet miss it (family 11: precision 1.0 on
   roblox look-alikes, signature .ml/.ge/.py); recorded, not tuned.
+- 2026-11-30 download split (user decision): the 9 planned crawls are split over 3 machines on
+  different networks (`benign.fetch_parts`; `make fetch-part PART=n`, `make fetch-status`). Part 1
+  (this Mac) fetches the first crawl; parts 2 and 3 start from its finished file. Results are the
+  same as one sequential fetch: later crawls only query domains found in the first crawl. Helper
+  guide: docs/DOWNLOAD_HELPERS.md; results return through a private shared folder. runtime.py now
+  runs on Windows (no `resource` module there).
 
 ---
 
@@ -601,6 +607,7 @@ plan_blocks(domains, cluster_idx, max_blocks, seed, include_subdomains=False) ->
 host_matches(host, root, include_subdomains) -> ndarray
 cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # range requests, cached
 fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parquet, resumable, pruned
+part_crawls(cfg, part) -> list[str]   # crawls one machine fetches (first crawl + its part)
 load_benign_pool(cfg) -> DataFrame;  benign_provenance(pool, cfg) -> dict   # source switch; final|provisional
 spread_order(n_crawls, n_planned) -> list[int]   # evenly spaced crawls, coarse to fine, then the rest
 reuse_projection(pool, cfg) -> DataFrame         # projected benign reuse per mode and background
@@ -734,7 +741,13 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          prune_unfound: true,        # after the first crawl, query only domains found earlier
          source: feasibility,        # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
          planned_crawls: 9,          # fetched first, evenly spaced, coarse to fine; then the rest
-         include_subdomains: true}   # look up each panel domain's host and all its subdomains
+         include_subdomains: true,   # look up each panel domain's host and all its subdomains
+         # The 9 planned crawls split over 3 machines on different networks (decided 2026-11-30).
+         # Part 1 holds the first crawl; parts 2 and 3 start from its finished file. Dealt by date,
+         # so every part spans the window; fetched in the global coarse-to-fine order.
+         fetch_parts: {1: [CC-MAIN-2024-42, CC-MAIN-2026-21, CC-MAIN-2025-30],
+                       2: [CC-MAIN-2025-43, CC-MAIN-2025-05, CC-MAIN-2026-34],
+                       3: [CC-MAIN-2026-47, CC-MAIN-2025-18, CC-MAIN-2026-08]}}
 phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhish harmonisation
            cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
 replication: {min_urls_per_week: 300, train_weeks: 8,

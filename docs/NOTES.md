@@ -360,6 +360,31 @@ fake "roblox" links was isolated with 100% precision but its typical features we
 
 ---
 
+## Side task: splitting the download over three computers
+
+**What.** The remaining Common Crawl download is split into three parts, each run by a different
+person on a different internet connection: this Mac (part 1) and two helpers (parts 2 and 3).
+
+**Why.** Common Crawl slows down each internet connection separately. One connection would need
+until about midday on Dec 2; three connections can finish in roughly half a day after the first
+crawl is done.
+
+**How.** The 9 planned crawls are dealt out by date, so every part covers the whole two years and no
+part is stuck with one period. This Mac first finishes crawl 1 (October 2024), which tells everyone
+which websites have pages worth looking up; the helpers start from that small file. Each person runs
+one command (`make fetch-part PART=2`), and finished files (a few MB each) come back through a
+private shared folder. The split gives exactly the same data as one computer doing everything,
+because later crawls only ever look up websites found in crawl 1. A plain-language guide for the
+helpers is in `docs/DOWNLOAD_HELPERS.md`.
+
+> **Terms.** *Part*: one person's share of the crawls. *Starter file*: crawl 1's finished file,
+> which the other parts need before they begin.
+
+**Key note:** helpers must be on a different internet connection than this Mac, or there is no
+speed-up.
+
+---
+
 ## Coming next
 
 - **Step 13 (H4):** test whether choosing links to label smartly beats choosing randomly, and
