@@ -259,3 +259,41 @@ def cc_urls_from_index(
     out.insert(0, "crawl_id", crawl)
     log.info("%s: %d URLs for %d domains after cap", crawl, len(out), out["domain"].nunique())
     return out[["crawl_id", "domain", "surt", "url", "timestamp", "non_root", "n_candidates"]]
+
+
+def fetch_pool(
+    crawl_ids: list[str], panel: pd.DataFrame, cfg: dict, seed: int, out_dir: str | Path
+) -> pd.DataFrame:
+    """Fetch the panel's URLs crawl by crawl (oldest first), one parquet per crawl; resumable.
+
+    With `benign.prune_unfound`, crawls after the first query only domains that had URLs in an
+    earlier crawl. Returns one summary row per crawl: crawl_id, domains_queried, domains_found,
+    urls.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prune = cfg["benign"]["prune_unfound"]
+    found: set[str] = set()
+    rows = []
+    for i, crawl in enumerate(crawl_ids):
+        queried = panel["domain"]
+        if prune and i > 0:
+            queried = queried[queried.isin(found)]
+        path = out_dir / f"{crawl}.parquet"
+        if path.exists():
+            urls = pd.read_parquet(path)
+        else:
+            urls = cc_urls_from_index(crawl, queried, load_cluster_idx(crawl, cfg), cfg, seed)
+            tmp = path.with_suffix(".parquet.tmp")
+            urls.to_parquet(tmp, index=False)
+            tmp.replace(path)
+        found |= set(urls["domain"])
+        row = {
+            "crawl_id": crawl,
+            "domains_queried": int(len(queried)),
+            "domains_found": int(urls["domain"].nunique()),
+            "urls": int(len(urls)),
+        }
+        rows.append(row)
+        log.info("%s (%d/%d): %s", crawl, i + 1, len(crawl_ids), row)
+    return pd.DataFrame(rows)

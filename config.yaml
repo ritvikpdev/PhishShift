@@ -19,10 +19,12 @@ modes:
   realistic: {phish_per_week: 200, benign_ratio: 100}     # headline
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
-benign: {panel_domains: 8000, panel_tranco_date: 2024-10-14, urls_per_domain: 20,
+benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50,
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
          blend: two_nearest_crawls, max_reuse: 3.0,
-         max_blocks_per_domain: 2}   # seeded random subset when a domain spans more index blocks
+         max_blocks_per_domain: 2,   # seeded random subset when a domain spans more index blocks
+         prune_unfound: true}        # after the first crawl, query only domains found earlier
+phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60}   # OpenPhish harmonisation
 replication: {min_urls_per_week: 300, train_weeks: 8}
 verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,

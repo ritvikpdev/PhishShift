@@ -40,6 +40,9 @@ the earlier draft and why.
   throttled rate: decide panel/crawl strategy before step 4; (2) OpenPhish cadence changes on
   2025-06-03 from about 1 min to 12 h: decide snapshot harmonisation in step 3; (3) chronological
   training benign ratio reaches 1:38.8, not 1:100 (design allows; prior correction applies).
+- 2026-11-30 decisions (user-approved): OpenPhish harmonised to the snapshots nearest 00:00 and 12:00
+  UTC; benign panel 2,900 domains, 50 URLs per domain, later crawls query only domains found earlier
+  (about 50,000 requests); benign fetch starts in the background before step 4.
 
 ---
 
@@ -110,6 +113,12 @@ window.
 ### 2.2 Phishing timeline
 - Walk `git log --reverse` of the feed file. Read each version with one `git cat-file --batch` process.
   Record `first_seen`, `last_seen`, `n_snapshots` per URL.
+- **Snapshot harmonisation (decided 2026-11-30):** OpenPhish published a snapshot about every minute
+  until 2025-06-03 and every 12 h after. Short-lived URLs were captured before that date and mostly
+  missed after it, a change in collection that would look like drift. For the whole window, keep only
+  the commit nearest each `snapshot_hours_utc` mark (00:00 and 12:00 UTC) within
+  `snapshot_tolerance_min`; log empty slots. Timelines use these snapshots only. Phishing.Database is
+  not thinned.
 - Canonicalize: strip; reject unparsable input or missing host; lowercase scheme and host; drop `www.`;
   drop `:80` for http and `:443` for https; percent-decode unreserved characters only.
 - Exact dedupe on the canonical form. Near-duplicates: MinHash (char 4-gram shingles, 128 permutations)
@@ -137,6 +146,11 @@ window.
   decompress, and keep lines matching the prefix with status 200 and mime `text/html`. Prefer URLs with a
   non-root path or a query. Keep up to `urls_per_domain` per domain per crawl. Cache blocks; make the
   process resumable.
+- **Pruning and sizing (decided 2026-11-30):** the first crawl queries every panel domain; later crawls
+  query only domains that had HTML pages in an earlier crawl (about half do). With `urls_per_domain`
+  50 and about 2,900 domains this needs about 50,000 index requests instead of 260,000, and keeps
+  chronological reuse near 2 (step 1 feasibility). The fetch runs in the background
+  (`make fetch-benign`) while steps 2 and 3 are built.
 - Each benign URL is assigned to its earliest crawl only. Drop benign domains whose identity ever appears
   as a phishing identity (shared-hosting platforms are keyed by full host).
 
@@ -436,7 +450,8 @@ donor rows whose scores are cached per family.
 canonicalize(url) -> str | None;  componentize(url) -> dict;  defang(url) -> str
 domain_identity(components, shared_hosts) -> tuple[str, bool]
 # src/timeline.py
-build_timeline(repo, path) -> DataFrame              # url_raw, first_seen, last_seen, n_snapshots
+select_snapshots(commits, hours_utc, tolerance_min) -> DataFrame   # nearest commit per 12 h slot
+build_timeline(repo, path, snapshots) -> DataFrame   # url_raw, first_seen, last_seen, n_snapshots
 snapshot_sizes(repo, path) -> DataFrame;  detect_cap_change(sizes) -> Timestamp | None
 assign_week(ts) -> Series;  weekly_subsample(df, n, seed) -> DataFrame
 # src/campaigns.py
@@ -451,6 +466,7 @@ assign_groups(panel, train_share, seed) -> Series    # train | eval, stratified 
 load_cluster_idx(crawl, cfg) -> DataFrame;  surt_prefix(domain) -> str
 blocks_for_prefix(surts, prefix) -> range;  plan_blocks(domains, cluster_idx, max_blocks, seed) -> DataFrame
 cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # range requests, cached
+fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parquet, resumable, pruned
 # src/warehouse.py
 create_schema(con);  load_star_schema(con, phish, benign, cfg)
 # src/streams.py
@@ -543,10 +559,12 @@ modes:
   realistic: {phish_per_week: 200, benign_ratio: 100}     # headline
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
-benign: {panel_domains: 8000, panel_tranco_date: 2024-10-14, urls_per_domain: 20,
+benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50,
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
          blend: two_nearest_crawls, max_reuse: 3.0,
-         max_blocks_per_domain: 2}   # seeded random subset when a domain spans more index blocks
+         max_blocks_per_domain: 2,   # seeded random subset when a domain spans more index blocks
+         prune_unfound: true}        # after the first crawl, query only domains found earlier
+phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60}   # OpenPhish harmonisation
 replication: {min_urls_per_week: 300, train_weeks: 8}
 verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
@@ -621,8 +639,8 @@ skeleton: {weeks: 16, crawls: 2, domains_per_crawl: 500}
 | 0 | Tree, config, Makefile, requirements, config/log/datalog/net/gitrepo + tests; runtime logging | `make test` green |
 | 1 | Clone feeds; Tranco list; `collinfo`; one `cluster.idx`; HF/UCI downloads; feasibility test of 2 crawls x 200 panel domains via index files | `verification_report.md`: sizes, request count, wall time, URLs per domain per bucket, full-run projection of panel yield, request count and **projected reuse factor** for realistic mode in both backgrounds |
 | 2 | **Walking skeleton:** the first 16 weeks of OpenPhish, 2 crawls x 500 domains, minimal versions of every stage (canonicalize, exact dedupe, warehouse, both stream views, realistic stream, LR, S1 + B1, CUSUM, one emerging-pattern run, one random-budget retrain), end to end with one `make skeleton` | One command produces a weekly table with recall, S1, B1, CUSUM and alarms for weeks 9 to 16; every module exists with its final signature (simple bodies allowed) |
-| 3 | Full timelines (OpenPhish, Phishing.Database), cap change, campaigns with chaining guard, subsample | Cap-change date; weekly counts; no campaign spans two weeks; largest-campaign report (none above `max_campaign_share`); Phishing.Database usable-week count |
-| 4 | Full benign panel from index files, domain groups; HF/UCI label checks (dataset card + Tranco top-1k share) | URLs per crawl, per bucket and per group; measured reuse factor at or below `max_reuse` in both backgrounds (else stop and ask); both label conventions stored as 1 = phishing |
+| 3 | Full timelines (OpenPhish harmonised to 12 h snapshots, Phishing.Database), cap change, campaigns with chaining guard, subsample | Cap-change date; kept snapshots and empty slots per week; weekly unique URLs vs each mode's `phish_per_week` (stop and ask if `dev` cannot be met); weekly counts; no campaign spans two weeks; largest-campaign report (none above `max_campaign_share`); Phishing.Database usable-week count |
+| 4 | Full benign panel from index files (fetched in the background since step 1), domain groups; HF/UCI label checks (dataset card + Tranco top-1k share) | URLs per crawl, per bucket and per group; measured reuse factor at or below `max_reuse` in both backgrounds (else stop and ask); both label conventions stored as 1 = phishing |
 | 5 | Star schema, both views, both modes, both backgrounds; shortcut audit on `audit.features` | Every week builds in both modes; stationary runs build; tests show no campaign and no benign domain in both training and monitored views; audit ROC-AUC within [0.50, 0.70] |
 | 6 | Features, LR + HGB, calibration with prior correction, metrics; decay curve | H1 statistic (fixed-threshold recall) with CI in realistic mode; ranking view and dev-mode curve as confirmation |
 | 7 | Rules (class support), families, links, global families for injection | Strong-rule counts per label (phishing rules must exist); k per block; silhouette and ARI; 10 eligible families |
@@ -670,7 +688,9 @@ completes in under 2 minutes).
 - E1 understates recall drops (section 4.3) and assumes calibration holds under drift.
 - The benign domain split makes evaluation stricter than a deployment that retrains on the same sites.
 - Benign URLs are reused across weeks (reuse factor reported); the fixed domain panel limits benign
-  variety to `panel_domains` sites.
+  variety to the panel's sites with pages (about half of `panel_domains`, so about 1,500).
+- OpenPhish is thinned to two snapshots a day for the whole window, so phishing URLs that live less
+  than about 12 h are under-represented throughout (but equally so before and after 2025-06-03).
 - Inputs are URL strings plus optional registry data.
 - Injected drift is simulated.
 - The OpenPhish public feed is a capped sample and is itself the output of OpenPhish's own detector.

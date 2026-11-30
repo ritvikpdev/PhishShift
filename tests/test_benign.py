@@ -224,3 +224,46 @@ def test_tranco_unavailable_raises(cfg, monkeypatch):
     monkeypatch.setattr(net, "fetch", lambda url, cfg, **kw: b'{"available": false}')
     with pytest.raises(RuntimeError):
         benign.tranco_for_date(date(2024, 10, 14), cfg)
+
+
+def test_fetch_pool_prunes_and_resumes(cfg, monkeypatch, tmp_path):
+    present = {"C1": {"a.com", "b.com"}, "C2": {"a.com", "c.com"}, "C3": {"b.com"}}
+    queried = {}
+
+    def fake_urls(crawl, domains, cluster_idx, cfg, seed):
+        queried[crawl] = sorted(domains)
+        hits = sorted(set(domains) & present[crawl])
+        return pd.DataFrame({"crawl_id": crawl, "domain": hits, "url": [f"u-{d}" for d in hits]})
+
+    monkeypatch.setattr(benign, "cc_urls_from_index", fake_urls)
+    monkeypatch.setattr(benign, "load_cluster_idx", lambda crawl, cfg: None)
+    cfg["benign"]["prune_unfound"] = True
+    panel = pd.DataFrame({"domain": ["a.com", "b.com", "c.com", "d.com"]})
+    out = tmp_path / "pool"
+    summary = benign.fetch_pool(["C1", "C2", "C3"], panel, cfg, seed=0, out_dir=out)
+    assert queried == {
+        "C1": ["a.com", "b.com", "c.com", "d.com"],
+        "C2": ["a.com", "b.com"],  # c.com was not found in C1, so it is not queried
+        "C3": ["a.com", "b.com"],
+    }
+    assert list(summary["domains_found"]) == [2, 1, 1]
+    queried.clear()
+    again = benign.fetch_pool(["C1", "C2", "C3"], panel, cfg, seed=0, out_dir=out)
+    assert queried == {}  # every crawl resumed from its parquet
+    pd.testing.assert_frame_equal(summary, again)
+
+
+def test_fetch_pool_without_pruning_queries_everything(cfg, monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(
+        benign,
+        "cc_urls_from_index",
+        lambda crawl, domains, ci, cfg, seed: (
+            seen.append(len(domains)) or pd.DataFrame({"domain": pd.Series([], dtype=str)})
+        ),
+    )
+    monkeypatch.setattr(benign, "load_cluster_idx", lambda crawl, cfg: None)
+    cfg["benign"]["prune_unfound"] = False
+    panel = pd.DataFrame({"domain": ["a.com", "b.com"]})
+    benign.fetch_pool(["C1", "C2"], panel, cfg, seed=0, out_dir=tmp_path / "p")
+    assert seen == [2, 2]

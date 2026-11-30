@@ -18,6 +18,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make test` / `make lint` | pytest (offline, synthetic data) / ruff check + format check |
 | `make check-env` | Create data folders, record versions in `reports/env_check.json` |
 | `make acquire` | Download sources, run the benign feasibility test, write `reports/verification_report.md` |
+| `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
 
@@ -53,7 +54,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 60 passing (about 3 s).
+Tests: 62 passing (about 3 s).
 
 ## Facts verified so far (2026-11-30)
 
@@ -67,7 +68,10 @@ Tests: 60 passing (about 3 s).
 | Benign feasibility (200 domains x 2 crawls) | About 50% of panel domains have HTML pages; about 9.5 URLs kept per domain (cap 20); 98.5% of URLs new between adjacent crawls |
 | Full benign projection | 260,000 index requests, about 650 h at today's throttled rate; reuse 1.73 (chronological), 1.0 (stationary), both within the cap of 3 |
 
-**Open before later steps:** the benign request budget (step 4) and the OpenPhish cadence change (step 3).
+**Decided 2026-11-30:** OpenPhish is thinned to the snapshots nearest 00:00 and 12:00 UTC for the
+whole window. The benign panel is 2,900 domains x 50 URLs, and later crawls query only domains found
+earlier (about 50,000 requests). That fetch runs in the background: `make fetch-benign` (resumable;
+log in `data/interim/benign/fetch.log`).
 
 ## Deviations from the design
 
