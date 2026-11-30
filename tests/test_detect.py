@@ -87,8 +87,14 @@ def test_tier_alarms_lf_and_e1_gate():
     assert lf.loc[20:].any() and not lf.loc[:19].any()
     gated = detect.tier_alarms(z.assign(e1_drop=0.0), "LF+E1", {"LF": 4.0}, cfg)
     assert not gated.any()
-    with pytest.raises(NotImplementedError):
-        detect.tier_alarms(z, "FUSED", {}, cfg)
+    quiet = z.assign(z_c1=0.0)
+    th = {"FUSED:LF": 4.0, "FUSED:canary": 4.0}
+    fused = detect.tier_alarms(quiet, "FUSED", th, cfg)
+    assert fused.equals(detect.tier_alarms(quiet, "LF", {"LF": 4.0}, cfg).rename("FUSED"))
+    loud = z.assign(z_c1=np.where(z.index >= 15, 3.0, 0.0))
+    canary_only = detect.tier_alarms(loud, "FUSED", {"FUSED:LF": 1e9, "FUSED:canary": 4.0}, cfg)
+    assert canary_only.loc[15:19].any() and not canary_only.loc[:14].any()
+    assert not detect.tier_alarms(quiet, "FUSED", {"FUSED:LF": 1e9, "FUSED:canary": 1e9}, cfg).any()
 
 
 def test_lead_time_finds_a_lagged_relation():

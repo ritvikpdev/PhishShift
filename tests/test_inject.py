@@ -90,3 +90,14 @@ def test_detection_censoring():
     assert d == {"detected": True, "delay_weeks": 2, "censored_delay": 2, "pre_onset_alarms": 1}
     none = inject.detection(alarms & False, onset=12, horizon=4)
     assert none["censored_delay"] == 5 and not none["detected"]
+
+
+def test_mixed_injection_does_not_replace_injected_rows(cfg):
+    s = _stream()
+    onset = 20 + cfg["inject"]["onset_monitor_week"]
+    a = inject.inject(s, _donors(), "mixed", 0.2, onset, cfg, seed=0)
+    other = _donors().assign(url_key=lambda d: d["url_key"] + 50_000)
+    b = inject.inject(a, other, "mixed", 0.2, onset, cfg, seed=1)
+    per = b.groupby("synthetic_week")["is_injected"].sum()
+    assert (per.loc[onset : onset + 7] == 4).all()  # 2 + 2 per week, none overwritten
+    assert b["url_key"].isin(_donors()["url_key"]).sum() == 16

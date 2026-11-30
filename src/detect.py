@@ -137,6 +137,8 @@ def detector_series(z: pd.DataFrame, detector: str) -> pd.Series:
         return pd.concat(parts, axis=1).max(axis=1, skipna=True).rename(detector)
     if detector.startswith("baseline:"):
         return z[f"z_whole_anchor_{detector.split(':', 1)[1]}"].rename(detector)
+    if detector in z.columns:  # a raw z column such as z_c1
+        return z[detector].rename(detector)
     if detector.startswith("lf:"):
         return _lf_variant(z, detector.split(":", 1)[1]).rename(detector)
     raise ValueError(f"unknown detector {detector!r}")
@@ -172,11 +174,14 @@ def tier_alarms(signals_df: pd.DataFrame, tier: str, thresholds: dict, cfg: dict
 
     LF and baseline:<sig>: CUSUM of `detector_series` above its calibrated threshold.
     LF+E1: an LF alarm in a week whose E1 dropped by more than `detect.recall_drop_d`.
-    FUSED arrives with the canary in step 11.
+    FUSED: an LF alarm or a canary alarm (CUSUM of `z_c1`), each with its own threshold
+    (`FUSED:LF`, `FUSED:canary`), calibrated so FUSED as a whole meets the false-alarm cap.
     """
     d = cfg["detect"]
     if tier == "FUSED":
-        raise NotImplementedError("design step 11")
+        lf = cusum_series(detector_series(signals_df, "LF"), d["cusum_k"], thresholds["FUSED:LF"])
+        can = cusum_series(signals_df["z_c1"], d["cusum_k"], thresholds["FUSED:canary"])
+        return (lf["alarm"] | can["alarm"]).rename(tier)
     base = "LF" if tier == "LF+E1" else tier
     series = detector_series(signals_df, base)
     if tier == "lf:no_cusum":

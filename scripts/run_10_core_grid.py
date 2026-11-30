@@ -86,10 +86,15 @@ def run_family(fam: int, cfg: dict, th: dict) -> list[dict]:
                 injected = inject.inject(
                     later, donors, kind, rate, onset, cfg, s * 1000 + ti * 100 + ri
                 )
-                weeks = sorted(w for w in injected["synthetic_week"].unique() if w >= onset)
+                horizon = inj["schedules"][kind]["horizon"]
+                # Detection only reads alarms up to onset + horizon; later weeks cannot change it.
+                weeks = [
+                    w
+                    for w in sorted(injected["synthetic_week"].unique())
+                    if onset <= w <= onset + horizon
+                ]
                 post = experiment.run_table(setup, cache, injected, weeks)
                 z = experiment.z_of(setup, pd.concat([pre, post], ignore_index=True))
-                horizon = inj["schedules"][kind]["horizon"]
                 for det in detectors:
                     alarms = detect.tier_alarms(z, det, th, cfg)
                     records.append(

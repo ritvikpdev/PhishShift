@@ -98,15 +98,25 @@ def main() -> None:
 
         phish = pd.read_parquet(repo_path(cfg["paths"]["interim"]) / "phish" / "openphish.parquet")
         phish = path_bearing(phish, "phishing").reset_index(drop=True)
-        X = inject.family_matrix(phish["url"], cfg["features"])  # noqa: N806
-        blocks = block_families(cfg, phish, X)
-
-        fam = inject.global_families(phish, inj["global_k"], cfg["seed"], cfg["features"])
-        rng = np.random.default_rng(cfg["seed"])
-        sample = rng.choice(len(phish), size=min(20_000, len(phish)), replace=False)
-        ari_mean, ari_sd = families.bootstrap_ari(
-            X[sample], inj["global_k"], fa["ari_bootstrap"], cfg["seed"]
-        )
+        fam_path = repo_path(cfg["paths"]["interim"]) / "phish" / "families.parquet"
+        prev = repo_path("reports") / "rules_families.json"
+        digest = pd.util.hash_pandas_object(phish["url"], index=False).sum().item()
+        old = json.loads(prev.read_text()) if prev.exists() else {}
+        if fam_path.exists() and old.get("families", {}).get("phish_digest") == digest:
+            # Families depend on phishing URLs only: reuse them when the phishing data is unchanged.
+            log.info("phishing unchanged: reusing families from %s", fam_path.name)
+            fam = pd.read_parquet(fam_path)["family_id"].set_axis(phish.index)
+            blocks = {k: old["families"][k] for k in ("blocks", "links_per_step")}
+            ari_mean, ari_sd = old["families"]["ari_mean"], old["families"]["ari_sd"]
+        else:
+            X = inject.family_matrix(phish["url"], cfg["features"])  # noqa: N806
+            blocks = block_families(cfg, phish, X)
+            fam = inject.global_families(phish, inj["global_k"], cfg["seed"], cfg["features"])
+            rng = np.random.default_rng(cfg["seed"])
+            sample = rng.choice(len(phish), size=min(20_000, len(phish)), replace=False)
+            ari_mean, ari_sd = families.bootstrap_ari(
+                X[sample], inj["global_k"], fa["ari_bootstrap"], cfg["seed"]
+            )
         picked = inject.pick_families(
             fam,
             phish["week_key"],
@@ -159,6 +169,7 @@ def main() -> None:
                 ),
                 "picked": picked,
                 "campaigns_with_family": int(set_n),
+                "phish_digest": digest,
             },
         }
         out = repo_path("reports")

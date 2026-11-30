@@ -16,7 +16,7 @@ the earlier draft and why.
 - [x] 8 All signals on slices and references
 - [x] 9 Null, threshold calibration, tiers, real drift, lead time
 - [x] 10 Core injection grid (headline, H2)
-- [ ] 11 Canary and FUSED tier, stress grid (H3)
+- [x] 11 Canary and FUSED tier, stress grid (H3)
 - [ ] 12 Explanation (H4 part 1)
 - [ ] 13 Action: labeling budget, policies (H4 part 2)
 - [ ] 14 Confirmation, replication, sensitivity
@@ -131,6 +131,16 @@ the earlier draft and why.
   CI -1.56 to 0.10) or S3 (+1.04, CI -0.35 to 2.29); LF power 0.64, B3 0.77; LF+E1 never alarms.
   Audit reads 0.851 on the provisional sample because it now checks subdomains, which the old
   exact-host sample lacks. Open: final rerun on the panel.
+- 2026-11-30 step 11: `src/canary.py` (stratified + blind-spot canary, C1), FUSED tier (LF or a
+  canary CUSUM, each half the false-alarm budget), `make stress` (246 s; `reports/stress.md`). Step 9
+  now calibrates FUSED: check-seed rate 1.50 per 26 weeks (cap 1; noisy null, as for LF). Provisional
+  H3: not supported (FUSED vs LF on slow drift -0.87 weeks, CI -2.13 to 1.40; every detector alarms
+  on the HuggingFace benign shift). Acceptance not met: the stratified recall estimate is unbiased
+  but its 95% CI covers the truth in only 6% (1:100) and 15% (1:5) of 200 synthetic runs with 50
+  labels; coverage reaches about 93% at 500 labels in dev mode and 69% at 2,000 in realistic mode.
+  It stays monitoring only. Speed-ups for the final rerun (results unchanged: 4,320 grid rows
+  identical): score each URL once (calibrate_scores), grid recomputes only weeks up to onset +
+  horizon (step 10: 728 s -> 325 s), families reused when the phishing data is unchanged.
 
 ---
 
@@ -609,6 +619,7 @@ FeaturePipe(kind, cfg, seed).fit/transform     # logreg: scaled engineered + TF-
 train(df, kind, cfg, seed) -> TrainedModel
     # model, pipe, calibrator, prior_odds, threshold, r_val, train_url_keys, train_benign_domain_keys
 score(m, df) -> ndarray;  calibrated(m, df, mode) -> ndarray     # prior-corrected
+calibrate_scores(m, s, mode) -> ndarray   # same, from raw scores (no re-scoring)
 exclude_seen(df, m) -> DataFrame     # drops seen URLs and benign URLs from the model's training domains
 # src/decay.py (H1)
 weekly_metrics(model, stream, week_col, fpr, n_boot, seed) -> DataFrame   # recall at t with block CI
@@ -638,6 +649,7 @@ signals(ref, stream, slice_name, reference) -> dict[str, float]   # slice: risky
 sample_canary(df, scores, novelty, ref, n, stratified_share, oversample, seed) -> DataFrame   # canary_kind
 canary_recall(sample, band_sizes, t, n_boot, seed) -> tuple[float, float, float]
 blind_spot_rate(sample) -> float                                   # C1
+coverage_check(n_rows, prevalence, n, cfg_canary, runs, seed) -> dict   # step 11 acceptance
 # src/detect.py
 fit_null(ref_signals: DataFrame) -> dict[str, tuple[float, float]]   # mean, sd of reference weeks
 zscores(sig, null) -> dict;  drift_score(z, signals) -> float;  lf_drift(drift_by_slice_ref) -> float
@@ -651,7 +663,8 @@ lead_time(sig, drop, max_lag, block, n_perm, seed) -> DataFrame
 # src/experiment.py (stationary experiments)
 prepare(con, cfg, mode, kind, base_seed, exclude_families=()) -> Setup   # train once, fit reference
 later_weeks(monitored, setup) -> DataFrame;  run_table(setup, cache, later, weeks=None) -> DataFrame
-z_of(setup, table) -> DataFrame   # null from the reference weeks; monitored weeks only
+canary_table(setup, cache, later, cfg, seed, n_boot=0) -> DataFrame   # weekly C1, canary recall
+z_of(setup, table, canary_weeks=None) -> DataFrame   # null from the reference weeks; adds z_c1
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
 paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p

@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -96,6 +96,12 @@ reports/injection_core.md: scripts/run_10_core_grid.py config.yaml src/inject.py
 	$(PY) -m scripts.run_10_core_grid
 
 grid: reports/injection_core.md  ## Step 10: core injection grid (H2)
+
+# Step 11: canary, FUSED tier and the stress grid (H3)
+reports/stress.md: scripts/run_11_stress.py config.yaml src/canary.py src/inject.py src/experiment.py src/detect.py reports/injection_core.md | $(VENV)/.installed
+	$(PY) -m scripts.run_11_stress
+
+stress: reports/stress.md  ## Step 11: canary + FUSED, stress grid (H3)
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

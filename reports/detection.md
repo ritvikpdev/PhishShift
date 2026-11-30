@@ -15,6 +15,9 @@ Each detector's CUSUM threshold is the smallest giving at most 1 alarm per 26 mo
 | baseline:s1 | 3.93 | 1.00 | 1.20 |
 | baseline:s2 | 2.05 | 1.00 | 1.30 |
 | baseline:s3 | 2.93 | 1.00 | 0.40 |
+| FUSED:LF | 2.05 | 0.50 |  |
+| FUSED:canary | 2.87 | 0.50 |  |
+| FUSED |  | 1.00 | 1.50 |
 
 ## Real drift (chronological realistic run)
 

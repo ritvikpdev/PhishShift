@@ -1,0 +1,75 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "best_baseline": "baseline:b3",
+  "families": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "fused_vs_lf_slow": {
+    "mean": -0.8666666666666667,
+    "ci_lo": -2.1333333333333333,
+    "ci_hi": 1.4,
+    "p": 0.628,
+    "n_pairs": 15
+  },
+  "fused_null_check_rate": 1.5,
+  "benign_alarm_rate": {
+    "FUSED": 1.0,
+    "LF": 1.0,
+    "baseline:b3": 1.0
+  },
+  "checks": {
+    "fused_faster_on_slow": false,
+    "fused_within_cap_on_check_seeds": false,
+    "fused_no_more_alarms_than_lf_on_benign_shift": true
+  },
+  "h3_supported": false,
+  "canary_coverage": {
+    "realistic": {
+      "truth": 0.9595959595959596,
+      "mean_estimate": 0.944627192982456,
+      "coverage": 0.06,
+      "runs": 200,
+      "prevalence": 0.009900990099009901,
+      "n": 50
+    },
+    "dev": {
+      "truth": 0.9702970297029703,
+      "mean_estimate": 0.9757142857142856,
+      "coverage": 0.15,
+      "runs": 200,
+      "prevalence": 0.16666666666666666,
+      "n": 50
+    }
+  }
+}

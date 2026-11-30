@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import pandas as pd
 from scipy import sparse
 
-from src import detect, models, radar
+from src import canary, detect, models, radar
 from src.log import get_logger
 from src.streams import build_stationary_run, drop_labels
 
@@ -72,9 +72,57 @@ def run_table(
     return radar.run_signals(ref, rows, grams, None, weeks, x=x)
 
 
-def z_of(setup: Setup, table: pd.DataFrame) -> pd.DataFrame:
+def canary_table(
+    setup: Setup, cache: radar.UrlCache, later: pd.DataFrame, cfg: dict, seed: int, n_boot: int = 0
+) -> pd.DataFrame:
+    """Per week: C1 (blind-spot phishing share) and the stratified recall estimate (with a CI when
+    `n_boot` > 0). Uses the true labels of `later` as the canary's answers."""
+    c = cfg["canary"]
+    rows, _, _ = cache.take(drop_labels(later))
+    out = []
+    for w in sorted(later["synthetic_week"].unique()):  # loop over weeks
+        m = (later["synthetic_week"] == w).to_numpy()
+        sample = canary.sample_canary(
+            later[m].reset_index(drop=True),
+            rows.loc[m, "score"].to_numpy(),
+            rows.loc[m, "novelty"].to_numpy(),
+            setup.ref,
+            c["n_per_week"],
+            c["stratified_share"],
+            c["top_band_oversample"],
+            seed * 1000 + int(w),
+        )
+        rec = (
+            canary.canary_recall(
+                sample, sample.attrs["band_sizes"], setup.model.threshold, n_boot, seed
+            )
+            if n_boot
+            else (float("nan"),) * 3
+        )
+        out.append(
+            {
+                "synthetic_week": int(w),
+                "c1": canary.blind_spot_rate(sample),
+                "canary_recall": rec[0],
+                "canary_lo": rec[1],
+                "canary_hi": rec[2],
+            }
+        )
+    return pd.DataFrame(out).set_index("synthetic_week")
+
+
+def z_of(
+    setup: Setup, table: pd.DataFrame, canary_weeks: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """z-scores with the null fitted on the reference weeks (the first `n_ref` weeks after the
-    anchor); returns the monitored weeks only."""
+    anchor); returns the monitored weeks only. With `canary_weeks`, adds `z_c1`."""
     ref_weeks = list(range(setup.n_train + 1, setup.n_train + setup.n_ref + 1))
     z = detect.z_table(table, ref_weeks, "synthetic_week")
+    if canary_weeks is not None:
+        c1 = canary_weeks["c1"]
+        mean, sd = (
+            c1.loc[c1.index.isin(ref_weeks)].mean(),
+            c1.loc[c1.index.isin(ref_weeks)].std(ddof=1),
+        )
+        z["z_c1"] = ((c1 - mean) / sd if sd and sd > 0 else c1 * float("nan")).reindex(z.index)
     return z.loc[z.index > setup.n_train + setup.n_ref]

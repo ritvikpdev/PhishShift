@@ -151,11 +151,16 @@ def score(m: TrainedModel, df: pd.DataFrame) -> np.ndarray:
     return m.model.predict_proba(m.pipe.transform(df))[:, 1]
 
 
-def calibrated(m: TrainedModel, df: pd.DataFrame, mode: str) -> np.ndarray:
-    """Isotonic-calibrated probability, prior-corrected from training odds to the mode's odds."""
-    p = np.clip(m.calibrator.predict(score(m, df)), 0.0, 1.0)
+def calibrate_scores(m: TrainedModel, s: np.ndarray, mode: str) -> np.ndarray:
+    """Calibrated, prior-corrected probability from raw scores `s` (no re-scoring)."""
+    p = np.clip(m.calibrator.predict(s), 0.0, 1.0)
     r = m.mode_odds[mode] / m.prior_odds
     return p * r / (p * r + (1 - p))
+
+
+def calibrated(m: TrainedModel, df: pd.DataFrame, mode: str) -> np.ndarray:
+    """Isotonic-calibrated probability, prior-corrected from training odds to the mode's odds."""
+    return calibrate_scores(m, score(m, df), mode)
 
 
 def exclude_seen(df: pd.DataFrame, m: TrainedModel) -> pd.DataFrame:

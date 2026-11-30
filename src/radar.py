@@ -19,7 +19,7 @@ from sklearn.preprocessing import normalize
 from src import features, patterns
 from src.estimate import model_aware_drift
 from src.features import ENGINEERED, HashedNgrams
-from src.models import TrainedModel, calibrated, score
+from src.models import TrainedModel, calibrate_scores, score
 from src.streams import drop_labels
 
 SLICES = ("risky", "novel", "whole")
@@ -136,7 +136,7 @@ def row_cache(ref: Reference, df: pd.DataFrame) -> tuple[pd.DataFrame, sparse.cs
     novelty = 1 - np.asarray((x @ ref.centroids.T).max(axis=1)).ravel()
     out = df[[c for c in ("url_key", _week_col(df)) if c in df.columns]].copy()
     out["score"] = s
-    out["p"] = calibrated(ref.model, df, ref.mode)
+    out["p"] = calibrate_scores(ref.model, s, ref.mode)
     out["novelty"] = novelty
     if ref.rules and ref.rules["antecedents"]:
         f = ref.cfg["features"]

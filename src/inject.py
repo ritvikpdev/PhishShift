@@ -89,14 +89,17 @@ def inject(
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(donors))
     used = 0
-    out = stream.assign(is_injected=False).reset_index(drop=True)
+    out = stream.reset_index(drop=True)
+    if "is_injected" not in out.columns:
+        out = out.assign(is_injected=False)
     keep_cols = [c for c in out.columns if c != "is_injected"]
     pieces = []
     for mw, r in rates.items():  # loop over monitored weeks
         if r <= 0:
             continue
         week = onset + mw - cfg["inject"]["onset_monitor_week"]
-        pool = out.index[(out["synthetic_week"] == week) & (out["label"] == target)].to_numpy()
+        free = (out["synthetic_week"] == week) & (out["label"] == target) & ~out["is_injected"]
+        pool = out.index[free].to_numpy()
         k = int(round(r * len(pool)))
         if k == 0:
             continue

@@ -90,6 +90,33 @@
       "threshold": 2.9296875,
       "null_alarms_per_26w_calib": 1.0,
       "null_alarms_per_26w_check": 0.4
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "FUSED:LF",
+      "rule": "cusum",
+      "threshold": 2.0546875,
+      "null_alarms_per_26w_calib": 0.5,
+      "null_alarms_per_26w_check": NaN
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "FUSED:canary",
+      "rule": "cusum",
+      "threshold": 2.8671875,
+      "null_alarms_per_26w_calib": 0.5,
+      "null_alarms_per_26w_check": NaN
+    },
+    {
+      "mode": "realistic",
+      "model": "logreg",
+      "detector": "FUSED",
+      "rule": "cusum (LF or canary)",
+      "threshold": NaN,
+      "null_alarms_per_26w_calib": 1.0,
+      "null_alarms_per_26w_check": 1.5
     }
   ],
   "real_drift_alarms": {

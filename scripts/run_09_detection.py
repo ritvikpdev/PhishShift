@@ -37,7 +37,12 @@ def null_series(cfg: dict, con) -> tuple[experiment.Setup, dict[int, pd.DataFram
     cache = radar.UrlCache.build(setup.ref, pd.concat(runs.values(), ignore_index=True))
     log.info("url cache: %d distinct URLs for %d null runs", len(cache.pos), len(runs))
     return setup, {
-        s: experiment.z_of(setup, experiment.run_table(setup, cache, r)) for s, r in runs.items()
+        s: experiment.z_of(
+            setup,
+            experiment.run_table(setup, cache, r),
+            experiment.canary_table(setup, cache, r, cfg, s),
+        )
+        for s, r in runs.items()
     }
 
 
@@ -61,6 +66,38 @@ def calibrate(cfg: dict, z: dict[int, pd.DataFrame]) -> pd.DataFrame:
                 "null_alarms_per_26w_check": detect._alarm_rate(check, d["cusum_k"], h, "cusum"),
             }
         )
+    # FUSED = LF or canary: each gets half the false-alarm budget; checked jointly below.
+    half = d["max_false_alarms_per_26w"] * d["fused_split"]
+    for name, col in (("FUSED:LF", "LF"), ("FUSED:canary", "z_c1")):
+        calib = [detect.detector_series(z[s], col) for s in d["calib_seeds"]]
+        h = detect.calibrate_h(calib, d["cusum_k"], half, "cusum", d["h_tol"])
+        rows.append(
+            {
+                "mode": MODE,
+                "model": KIND,
+                "detector": name,
+                "rule": "cusum",
+                "threshold": h,
+                "null_alarms_per_26w_calib": detect._alarm_rate(calib, d["cusum_k"], h, "cusum"),
+                "null_alarms_per_26w_check": float("nan"),
+            }
+        )
+    th = {r["detector"]: r["threshold"] for r in rows}
+    fused = {}
+    for group in ("calib_seeds", "check_seeds"):
+        n = sum(int(detect.tier_alarms(z[s], "FUSED", th, cfg).sum()) for s in d[group])
+        fused[group] = n * detect.WEEKS_PER_BUDGET / sum(len(z[s]) for s in d[group])
+    rows.append(
+        {
+            "mode": MODE,
+            "model": KIND,
+            "detector": "FUSED",
+            "rule": "cusum (LF or canary)",
+            "threshold": float("nan"),
+            "null_alarms_per_26w_calib": fused["calib_seeds"],
+            "null_alarms_per_26w_check": fused["check_seeds"],
+        }
+    )
     return pd.DataFrame(rows)
 
 
