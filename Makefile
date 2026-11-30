@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env
+.PHONY: help venv test lint format check check-env acquire
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,3 +36,9 @@ reports/env_check.json: scripts/run_00_check_env.py config.yaml requirements.txt
 	$(PY) -m scripts.run_00_check_env
 
 check-env: reports/env_check.json  ## Step 0: verify toolchain, create data folders, record versions
+
+# Step 1 (network: GitHub, Common Crawl, Tranco, HuggingFace, UCI; resumable via data/ caches)
+reports/verification_report.md: scripts/run_01_acquire.py config.yaml $(SRC) | $(VENV)/.installed
+	$(PY) -m scripts.run_01_acquire
+
+acquire: reports/verification_report.md  ## Step 1: acquire sources, feasibility test, projection

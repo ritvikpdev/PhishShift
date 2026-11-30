@@ -35,7 +35,7 @@ Python 3.15 and git. Everything runs through `make`:
 | # | Step | Status | Result |
 |---|---|---|---|
 | 0 | Scaffold | Done | Tree, config, Makefile, base modules (config, log, datalog, net, gitrepo, runtime) |
-| 1 | Acquire and verify sources | In progress | Sources downloaded and checked; benign feasibility test running |
+| 1 | Acquire and verify sources | Done | All sources downloaded; feasibility test: [report](reports/verification_report.md) |
 | 2 | Walking skeleton | | |
 | 3 | Phishing timelines and campaigns | | |
 | 4 | Benign domain panel, label checks | | |
@@ -53,21 +53,26 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 58 passing (about 3 s).
+Tests: 60 passing (about 3 s).
 
 ## Facts verified so far (2026-11-30)
 
 | Source | Measured |
 |---|---|
-| OpenPhish feed (git) | 15 MB clone; 12,170 commits to `feed.txt`, 2024-10-12 to 2026-11-30 |
-| Phishing.Database (blobless git) | 1.3 MB clone, 2,775 commits; link files move from a top-level file to a split folder on 2025-12-23 |
-| Common Crawl | 26 crawls (2024-42 to 2026-47, one neighbour each side of the window); `cluster.idx` about 121 MB per crawl |
+| OpenPhish feed (git) | 15 MB clone; 12,170 commits to `feed.txt`, 2024-10-12 to 2026-11-30. Cadence changes on 2025-06-03: about every minute before, every 12 h after |
+| Phishing.Database (blobless git) | 34 MB, 2,775 commits; link files move from a top-level file to a split folder on 2025-12-23; 72 weeks with link commits |
+| Common Crawl | 26 crawls (2024-42 to 2026-47, one neighbour each side of the window); `cluster.idx` 116-123 MB per crawl; throttles with frequent 503s |
 | Tranco 2024-10-14 | 1,000,000 domains |
-| HuggingFace / UCI | 886,181 / 235,795 rows, as in the design |
+| HuggingFace / UCI | 886,181 / 235,795 rows, as in the design; label conventions checked in step 4 |
+| Benign feasibility (200 domains x 2 crawls) | About 50% of panel domains have HTML pages; about 9.5 URLs kept per domain (cap 20); 98.5% of URLs new between adjacent crawls |
+| Full benign projection | 260,000 index requests, about 650 h at today's throttled rate; reuse 1.73 (chronological), 1.0 (stationary), both within the cap of 3 |
+
+**Open before later steps:** the benign request budget (step 4) and the OpenPhish cadence change (step 3).
 
 ## Deviations from the design
 
 - Python 3.15 instead of 3.11; the only interpreter installed (approved).
 - `net.get` gained a host allowlist, a redirect limit, and an adaptive per-host slowdown on 429/503
-  (Common Crawl throttles steadily). `max_retries` raised from 5 to 8.
+  (gap doubles per 503, capped at 5 s). `max_retries` raised from 5 to 8.
+- `data_log.csv` keys files by path under `data/raw` (every crawl has a file named `cluster.idx`).
 - 26 crawls instead of 25: CC-MAIN-2026-47 was published after the design was written.

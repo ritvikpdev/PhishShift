@@ -4,7 +4,7 @@ import subprocess
 import pandas as pd
 import pytest
 
-from src.gitrepo import clone, commits
+from src.gitrepo import clone, commits, path_history
 
 IDENT = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
 
@@ -61,10 +61,22 @@ def test_wrong_origin_or_dirty_dest_raises(origin, tmp_path):
         clone(str(origin), junk)
 
 
-def test_blobless_clone(origin, tmp_path):
-    info = clone(f"file://{origin}", tmp_path / "blobless", blobless=True)
+def test_blobless_clone_has_history_but_no_checkout(origin, tmp_path):
+    dest = tmp_path / "blobless"
+    info = clone(f"file://{origin}", dest, blobless=True)
     assert info["blobless"] and info["n_commits"] == 3
-    assert len(commits(tmp_path / "blobless", "feed.txt")) == 2
+    assert len(commits(dest, "feed.txt")) == 2
+    assert not (dest / "feed.txt").exists()
+
+
+def test_path_history_one_row_per_commit_and_path(origin, tmp_path):
+    dest = tmp_path / "clone"
+    clone(f"file://{origin}", dest, blobless=True)
+    df = path_history(dest, [":(glob)*.txt"])
+    assert list(df.columns) == ["commit", "committed_at", "path"]
+    assert list(df["path"]) == ["feed.txt", "other.txt", "feed.txt"]
+    assert df["committed_at"].is_monotonic_increasing
+    assert path_history(dest, ["nothing-here"]).empty
 
 
 def test_no_commits_for_unknown_path(origin, tmp_path):

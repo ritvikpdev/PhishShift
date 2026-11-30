@@ -28,25 +28,37 @@ def _read_log(log_csv: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
+def _key(path: Path, root: Path) -> str:
+    """File identity: path relative to the log's folder (data/raw), else the bare file name."""
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
 def log_file(path: str | Path, source_url: str, rows: int | None, log_csv: str | Path) -> str:
     """Record a downloaded file and return its sha256.
 
-    Logging the same (name, sha256) twice is a no-op. The same name with a different sha256 raises,
-    because files in data/raw are immutable: save new content under a new name.
+    Identity is the path relative to the log's folder, so `a/cluster.idx` and `b/cluster.idx` are
+    different files. Logging the same (key, sha256) twice is a no-op. The same key with a different
+    sha256 raises, because files in data/raw are immutable: save new content under a new name.
     """
     path, log_csv = Path(path), Path(log_csv)
+    root = log_csv.parent
+    key = _key(path, root)
     digest = sha256_file(path)
-    same_name = [r for r in _read_log(log_csv) if r["file_name"] == path.name]
-    if any(r["sha256"] == digest for r in same_name):
-        log.debug("already logged: %s %s", path.name, digest[:12])
+    # Older rows may hold only a bare name in file_name; their stored path gives the real key.
+    same = [r for r in _read_log(log_csv) if _key(Path(r["path"]), root) == key]
+    if any(r["sha256"] == digest for r in same):
+        log.debug("already logged: %s %s", key, digest[:12])
         return digest
-    if same_name:
+    if same:
         raise ValueError(
-            f"{path.name} is already logged with sha256 {same_name[0]['sha256'][:12]}..., "
+            f"{key} is already logged with sha256 {same[0]['sha256'][:12]}..., "
             f"now {digest[:12]}...; data/raw is immutable, save new content under a new name"
         )
     row = {
-        "file_name": path.name,
+        "file_name": key,
         "sha256": digest,
         "size_bytes": path.stat().st_size,
         "rows": "" if rows is None else int(rows),
@@ -61,5 +73,5 @@ def log_file(path: str | Path, source_url: str, rows: int | None, log_csv: str |
         if is_new:
             writer.writeheader()
         writer.writerow(row)
-    log.info("logged %s (%d bytes, rows=%s) %s", path.name, row["size_bytes"], rows, digest[:12])
+    log.info("logged %s (%d bytes, rows=%s) %s", key, row["size_bytes"], rows, digest[:12])
     return digest

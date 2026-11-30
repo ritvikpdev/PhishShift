@@ -1,0 +1,226 @@
+"""benign.py on synthetic Tranco lists, collinfo and Common Crawl index blocks (no network)."""
+
+import gzip
+import json
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import benign, net
+
+BLOCK_SIZE = 1000
+
+
+def _cdx(surt, path, status="200", mime="text/html", url=None):
+    payload = {"url": url or f"https://example.test{path}", "mime": mime, "status": status}
+    if mime == "text/html":
+        payload["mime-detected"] = "text/html"
+    return f"{surt} 20241010000000 {json.dumps(payload)}"
+
+
+BLOCKS = [
+    [
+        _cdx("com,alpha)/", "/"),
+        _cdx("com,alpha)/a", "/a"),
+        _cdx("com,alpha)/b", "/b", status="404"),
+        _cdx("com,alpha)/c", "/c", mime="image/png"),
+        _cdx("com,alpha)/d", "/d"),
+        _cdx("com,alpha)/d", "/d"),  # second capture of the same page
+    ],
+    [
+        _cdx("com,alpha)/e?q=1", "/e?q=1"),
+        'com,alpha)/f 20241010000000 {"url": "https://alpha.com/caf\\u00e9", "mime": "text/html", '
+        '"status": "200"}',
+        _cdx("com,alpha,blog)/x", "/x"),  # subdomain: not the panel domain
+        _cdx("com,beta)/", "/"),
+    ],
+    [_cdx("org,beta)/", "/"), _cdx("org,beta)/p", "/p")],
+]
+CLUSTER = pd.DataFrame(
+    {
+        "surt": ["com,alpha)/", "com,alpha)/e", "org,beta)/"],
+        "file": "cdx-00000.gz",
+        "offset": [i * BLOCK_SIZE for i in range(3)],
+        "length": BLOCK_SIZE,
+    }
+)
+
+
+@pytest.fixture
+def cfg(tmp_path):
+    return {
+        "seed": 42,
+        "benign": {"max_blocks_per_domain": 5, "urls_per_domain": 2},
+        "sources": {
+            "cc_data": "https://data.commoncrawl.org",
+            "cc_collinfo": "https://index.commoncrawl.org/collinfo.json",
+            "tranco_date_api": "https://tranco-list.eu/api/lists/date/{yyyymmdd}",
+        },
+        "paths": {
+            "raw": str(tmp_path / "raw"),
+            "interim": str(tmp_path / "interim"),
+            "http_cache": str(tmp_path / "cache"),
+            "data_log": str(tmp_path / "raw" / "data_log.csv"),
+        },
+    }
+
+
+@pytest.fixture
+def fake_blocks(monkeypatch):
+    calls = []
+
+    def fake_fetch(url, cfg, *, cache=None, headers=None):
+        start = int(headers["Range"].removeprefix("bytes=").split("-")[0])
+        calls.append(start // BLOCK_SIZE)
+        return gzip.compress("\n".join(BLOCKS[start // BLOCK_SIZE]).encode())
+
+    monkeypatch.setattr(net, "fetch", fake_fetch)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("domain", "prefix"),
+    [("WWW.Example.COM.", "com,example)/"), ("a.b.co.uk", "uk,co,b,a)/"), ("x.org", "org,x)/")],
+)
+def test_surt_prefix(domain, prefix):
+    assert benign.surt_prefix(domain) == prefix
+
+
+def test_blocks_for_prefix():
+    surts = CLUSTER["surt"].to_numpy(dtype=object)
+    assert list(benign.blocks_for_prefix(surts, "com,alpha)/")) == [0, 1]
+    assert list(benign.blocks_for_prefix(surts, "org,beta)/")) == [1, 2]
+    assert list(benign.blocks_for_prefix(surts, "net,missing)/")) == [1]
+    assert list(benign.blocks_for_prefix(surts, "aaa,first)/")) == []  # sorts before every key
+
+
+def test_plan_blocks_caps_blocks_per_domain():
+    plan = benign.plan_blocks(pd.Series(["alpha.com", "beta.org"]), CLUSTER, max_blocks=1, seed=0)
+    assert plan.groupby("domain").size().to_dict() == {"alpha.com": 1, "beta.org": 1}
+
+
+def test_cc_urls_from_index_filters_dedupes_and_caps(cfg, fake_blocks):
+    domains = pd.Series(["alpha.com", "beta.org", "missing.net"])
+    out = benign.cc_urls_from_index("CC-TEST", domains, CLUSTER, cfg, seed=1)
+    assert sorted(set(fake_blocks)) == [0, 1, 2]
+    assert len(fake_blocks) == 3  # each block fetched once even when domains share it
+    alpha = out[out["domain"] == "alpha.com"]
+    assert len(alpha) == 2 and alpha["non_root"].all()  # capped at 2, non-root first
+    assert set(alpha["n_candidates"]) == {5}  # /, /a, /d, /e?q=1, /f
+    assert not out["surt"].str.contains("blog").any()
+    assert set(out.loc[out["domain"] == "beta.org", "surt"]) == {"org,beta)/", "org,beta)/p"}
+    assert "missing.net" not in set(out["domain"])
+    assert (out["crawl_id"] == "CC-TEST").all()
+
+
+def test_cc_urls_from_index_decodes_json_escapes(cfg, fake_blocks):
+    cfg["benign"]["urls_per_domain"] = 10
+    out = benign.cc_urls_from_index("CC-TEST", pd.Series(["alpha.com"]), CLUSTER, cfg, seed=1)
+    assert "https://alpha.com/café" in set(out["url"])
+
+
+def test_cc_urls_from_index_is_seeded(cfg, fake_blocks):
+    domains = pd.Series(["alpha.com"])
+    a = benign.cc_urls_from_index("CC-TEST", domains, CLUSTER, cfg, seed=3)
+    b = benign.cc_urls_from_index("CC-TEST", domains, CLUSTER, cfg, seed=3)
+    pd.testing.assert_frame_equal(a.reset_index(drop=True), b.reset_index(drop=True))
+
+
+def _tranco(n=2000):
+    return pd.DataFrame({"rank": np.arange(1, n + 1), "domain": [f"d{i}.com" for i in range(n)]})
+
+
+def test_sample_panel_redistributes_small_buckets():
+    panel = benign.sample_panel(_tranco(), n=100, buckets=[10, 100, 1000, 2000], seed=0)
+    counts = panel["bucket"].value_counts().to_dict()
+    assert counts == {"1-10": 10, "11-100": 30, "101-1000": 30, "1001-2000": 30}
+    assert panel["domain"].is_unique
+
+
+def test_sample_panel_is_seeded():
+    a = benign.sample_panel(_tranco(), 40, [100, 2000], seed=1)
+    b = benign.sample_panel(_tranco(), 40, [100, 2000], seed=1)
+    c = benign.sample_panel(_tranco(), 40, [100, 2000], seed=2)
+    assert a.equals(b) and not a.equals(c)
+
+
+def test_sample_panel_too_large_raises():
+    with pytest.raises(ValueError):
+        benign.sample_panel(_tranco(50), n=100, buckets=[10, 100], seed=0)
+
+
+def test_assign_groups_stratified_and_stable():
+    panel = benign.sample_panel(_tranco(), n=200, buckets=[1000, 2000], seed=0)
+    groups = benign.assign_groups(panel, train_share=0.3, seed=7)
+    per_bucket = groups.eq("train").groupby(panel["bucket"]).sum().to_dict()
+    assert per_bucket == {"1-1000": 30, "1001-2000": 30}
+    shuffled = panel.sample(frac=1, random_state=0)
+    again = benign.assign_groups(shuffled, 0.3, seed=7)
+    assert again.reindex(groups.index).equals(groups)
+
+
+def test_crawls_in_window_adds_neighbours():
+    collinfo = [
+        {"id": f"C{i}", "from": f"2025-0{i}-01T00:00:00", "to": f"2025-0{i}-11T00:00:00"}
+        for i in range(1, 7)
+    ] + [{"id": "OLD", "name": "no dates"}]
+    df = benign.crawls_in_window(collinfo, date(2025, 3, 1), date(2025, 4, 30))
+    assert list(df["crawl_id"]) == ["C2", "C3", "C4", "C5"]
+    assert list(df["in_window"]) == [False, True, True, False]
+
+
+def test_load_cluster_idx_parses_caches_and_logs(cfg, monkeypatch):
+    rows = [
+        "com,a)/ 20241001\tcdx-00000.gz\t0\t10\t1",
+        "com,b)/x 20241001\tcdx-00000.gz\t10\t20\t2",
+    ]
+    calls = []
+
+    def fake_download(url, dest, cfg):
+        calls.append(url)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("\n".join(rows) + "\n")
+        return dest
+
+    monkeypatch.setattr(net, "download_file", fake_download)
+    df = benign.load_cluster_idx("CC-T", cfg)
+    assert list(df.columns) == benign.CDX_COLUMNS
+    assert list(df["surt"]) == ["com,a)/", "com,b)/x"] and list(df["length"]) == [10, 20]
+    benign.load_cluster_idx("CC-T", cfg)  # second call reads the parquet cache
+    assert len(calls) == 1
+    log = pd.read_csv(cfg["paths"]["data_log"])
+    assert log.loc[0, "file_name"] == "commoncrawl/CC-T/cluster.idx" and log.loc[0, "rows"] == 2
+
+
+def test_load_cluster_idx_rejects_unsorted(cfg, monkeypatch):
+    def fake_download(url, dest, cfg):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("com,b)/ 1\tf\t0\t1\t1\ncom,a)/ 1\tf\t1\t1\t2\n")
+        return dest
+
+    monkeypatch.setattr(net, "download_file", fake_download)
+    with pytest.raises(ValueError, match="not sorted"):
+        benign.load_cluster_idx("CC-U", cfg)
+
+
+def test_tranco_for_date(cfg, monkeypatch):
+    meta = {"list_id": "ABCDE", "available": True, "download": "https://tranco-list.eu/download/x"}
+    monkeypatch.setattr(net, "fetch", lambda url, cfg, **kw: json.dumps(meta).encode())
+
+    def fake_download(url, dest, cfg):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("1,google.com\n2,example.org\n")
+        return dest
+
+    monkeypatch.setattr(net, "download_file", fake_download)
+    df = benign.tranco_for_date(date(2024, 10, 14), cfg)
+    assert list(df["domain"]) == ["google.com", "example.org"]
+    assert (benign.raw_dir(cfg, "tranco") / "tranco_20241014_ABCDE.csv").exists()
+
+
+def test_tranco_unavailable_raises(cfg, monkeypatch):
+    monkeypatch.setattr(net, "fetch", lambda url, cfg, **kw: b'{"available": false}')
+    with pytest.raises(RuntimeError):
+        benign.tranco_for_date(date(2024, 10, 14), cfg)

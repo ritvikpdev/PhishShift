@@ -6,7 +6,7 @@ the earlier draft and why.
 ## Progress
 
 - [x] 0 Scaffold
-- [ ] 1 Acquire and verify sources
+- [x] 1 Acquire and verify sources
 - [ ] 2 Walking skeleton: 16 weeks end to end
 - [ ] 3 Full phishing timelines and campaigns
 - [ ] 4 Full benign domain panel and static-set label checks
@@ -33,6 +33,13 @@ the earlier draft and why.
   tests (1.8 s). Signature change: `net.get` adds `backoff_base`, `allowed_hosts`, `max_redirects`
   (host allowlist enforces the no-phishing-host rule). Added `src/runtime.py`, `paths.runtime`,
   `network.max_redirects`, `network.allowed_hosts`. Open: none.
+- 2026-11-30 step 1: all sources acquired and logged; `reports/verification_report.md`. New:
+  `src/benign.py`, `net.fetch`/`download_file`, adaptive per-host slowdown (Common Crawl throttles
+  with 503s), `gitrepo.path_history`; data_log keyed by path under data/raw. 26 crawls (2026-47 now
+  published). Open: (1) full benign pool = 260,000 index requests, about 650 h at the measured
+  throttled rate: decide panel/crawl strategy before step 4; (2) OpenPhish cadence changes on
+  2025-06-03 from about 1 min to 12 h: decide snapshot harmonisation in step 3; (3) chronological
+  training benign ratio reaches 1:38.8, not 1:100 (design allows; prior correction applies).
 
 ---
 
@@ -90,7 +97,7 @@ Results always report LF on its own first, so the label-free claim never depends
 |---|---|---|
 | OpenPhish `github.com/openphish/public_feed`, file `feed.txt` | Main phishing stream | 12,123 commits, 2024-10-12 to 2026-11-05, about every 2 h; snapshot cap changed from 500 to 300 URLs (find the date); about 2,000 unique URLs per week; full clone is about 15 MB |
 | Phishing.Database `github.com/Phishing-Database/Phishing.Database` | Replication stream only | 2024-12-18 to 2026-10-02 with gaps. Use only the files listing newly added links within the last hour (a top-level `NEW-last-hour` file until 2025-12-23, then a file inside a `NEW-last-hour` folder; locate both). Avoid the `NEW-today` history (up to 4.4 GB) |
-| Common Crawl index files on `data.commoncrawl.org` | Benign URLs | 25 crawls in the window (CC-MAIN-2024-42 to 2026-43). Do **not** use the `index.commoncrawl.org` query API: it is overloaded (8 s median, frequent 504 errors). The static `collinfo.json` on that host is fetched once and cached |
+| Common Crawl index files on `data.commoncrawl.org` | Benign URLs | 25 crawls from CC-MAIN-2024-42 to 2026-43; with one neighbour each side for blending, 26 (2026-47 appeared after Nov 5; checked Nov 30). Do **not** use the `index.commoncrawl.org` query API: it is overloaded (8 s median, frequent 504 errors). The static `collinfo.json` on that host is fetched once and cached |
 | Tranco top-1M list (`tranco-list.eu/api/lists/date/YYYYMMDD`) | Benign domain panel (sampled once) | Lists exist for both window ends |
 | HuggingFace `Mitake/PhishingURLsANDBenignURLs` (`PhishBenignDataset.csv`) | Sensitivity and the `benign` shift injection | 886,181 rows; label meaning unconfirmed |
 | UCI PhiUSIIL (dataset 967) | Sensitivity only | 235,795 rows; likely 1 = legitimate (opposite of ours); confirm |
@@ -416,10 +423,13 @@ donor rows whose scores are cached per family.
 ```python
 # src/config.py      load_config(path="config.yaml") -> dict
 # src/log.py         get_logger(name) -> Logger
-# src/datalog.py     log_file(path, source_url, rows, log_csv) -> sha256        # key: name + sha256
+# src/datalog.py     log_file(path, source_url, rows, log_csv) -> sha256   # key: path under data/raw + sha256
 # src/net.py         get(url, *, rate, retries, backoff_base, timeout, total_limit, cache, allowed_hosts,
-#                        max_redirects, headers=None) -> bytes    # refuses hosts outside allowed_hosts
-# src/gitrepo.py     clone(url, dest, blobless=False) -> dict; commits(repo, path) -> DataFrame
+#                        max_redirects, headers=None, slowdown=1.0, recovery=1.0, max_gap=inf) -> bytes
+#                        # refuses hosts outside allowed_hosts; per-host gap grows on 429/503
+# src/net.py         fetch(url, cfg, *, cache=None, headers=None) -> bytes;  download_file(url, dest, cfg) -> Path
+# src/gitrepo.py     clone(url, dest, blobless=False) -> dict   # blobless = commits + trees, no checkout
+#                    commits(repo, path) -> DataFrame;  path_history(repo, pathspecs) -> DataFrame
 # src/runtime.py     track(step, csv_path) -> ContextManager       # wall time + peak RSS to reports/runtime.csv
 
 # src/url_parser.py
@@ -433,11 +443,14 @@ assign_week(ts) -> Series;  weekly_subsample(df, n, seed) -> DataFrame
 campaign_groups(urls, shingle, threshold, num_perm, seed) -> Series     # LSH candidates verified by MinHash Jaccard
 lock_to_earliest(df) -> DataFrame;  campaign_report(df, top_n) -> DataFrame   # size, share, weeks_spanned
 # src/benign.py
-crawls_in_window(collinfo, start, end) -> DataFrame  # crawl_id, midpoint
-tranco_for_date(d, cache) -> DataFrame;  sample_panel(tranco, n, buckets, seed) -> DataFrame
+load_collinfo(cfg) -> list[dict]
+crawls_in_window(collinfo, start, end) -> DataFrame  # crawl_id, midpoint; plus one neighbour each side
+tranco_for_date(d, cfg) -> DataFrame;  sample_panel(tranco, n, buckets, seed) -> DataFrame
+allocate(n, bucket_sizes) -> Series   # equal split; a bucket that runs out passes its share on
 assign_groups(panel, train_share, seed) -> Series    # train | eval, stratified by bucket
-load_cluster_idx(crawl, cache) -> DataFrame;  surt_prefix(domain) -> str
-cc_urls_from_index(crawl, domains, cluster_idx, cfg) -> DataFrame           # range requests, cached
+load_cluster_idx(crawl, cfg) -> DataFrame;  surt_prefix(domain) -> str
+blocks_for_prefix(surts, prefix) -> range;  plan_blocks(domains, cluster_idx, max_blocks, seed) -> DataFrame
+cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # range requests, cached
 # src/warehouse.py
 create_schema(con);  load_star_schema(con, phish, benign, cfg)
 # src/streams.py
@@ -513,7 +526,8 @@ rdap_creation(domain, cache) -> date | None;  first_cert_date(domain, cache) -> 
 seed: 42
 paths: {raw: data/raw, interim: data/interim, processed: data/processed, results: data/processed/results,
         duckdb: data/processed/phishshift.duckdb, data_log: data/raw/data_log.csv,
-        figures: reports/figures, demo: reports/demo, runtime: reports/runtime.csv}
+        figures: reports/figures, demo: reports/demo, runtime: reports/runtime.csv,
+        http_cache: data/interim/http_cache}
 sources:
   openphish_repo: https://github.com/openphish/public_feed.git
   openphish_file: feed.txt
@@ -531,12 +545,17 @@ modes:
 headline_mode: realistic
 benign: {panel_domains: 8000, panel_tranco_date: 2024-10-14, urls_per_domain: 20,
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
-         blend: two_nearest_crawls, max_reuse: 3.0}
+         blend: two_nearest_crawls, max_reuse: 3.0,
+         max_blocks_per_domain: 2}   # seeded random subset when a domain spans more index blocks
 replication: {min_urls_per_week: 300, train_weeks: 8}
+verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
                docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]
-network: {rate_per_sec: 1.0, max_retries: 5, backoff_base_sec: 2.0, timeout_sec: 60,
+network: {rate_per_sec: 1.0, max_retries: 8, backoff_base_sec: 2.0, timeout_sec: 60,
           total_limit_sec: 120, max_redirects: 5, user_agent: PhishShift-research,
+          # adaptive politeness: each 429/503 multiplies the host's request gap by slowdown_factor
+          # (up to max_gap_sec); each success multiplies it by recovery_factor (down to 1 / rate)
+          slowdown_factor: 2.0, recovery_factor: 0.9, max_gap_sec: 5.0,
           # net.get refuses any other host, including on redirects (suffix match on a dot boundary).
           # Git clones use the git binary, not net.get. Add RDAP and crt.sh hosts in step 15.
           allowed_hosts: [commoncrawl.org, tranco-list.eu, huggingface.co, hf.co, archive.ics.uci.edu]}

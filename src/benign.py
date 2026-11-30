@@ -1,0 +1,261 @@
+"""Benign URLs from Common Crawl index files, for a fixed panel of Tranco domains (design 2.3).
+
+Index lookups use the static files on data.commoncrawl.org (cluster.idx + HTTP Range requests on
+cdx-NNNNN.gz blocks), never the overloaded index.commoncrawl.org query API.
+"""
+
+import csv
+import gzip
+import json
+from datetime import date
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src import net
+from src.config import repo_path
+from src.datalog import log_file
+from src.log import get_logger
+
+log = get_logger("benign")
+CDX_COLUMNS = ["surt", "file", "offset", "length"]
+_URL_RE = r'"url": "((?:[^"\\]|\\.)*)"'
+_STATUS_RE = r'"status": "(\d+)"'
+_MIME_RE = r'"mime": "([^"]*)"'
+_MIME_DETECTED_RE = r'"mime-detected": "([^"]*)"'
+
+
+def raw_dir(cfg: dict, *parts: str) -> Path:
+    """Path under data/raw."""
+    return repo_path(cfg["paths"]["raw"]).joinpath(*parts)
+
+
+def http_cache(cfg: dict) -> Path:
+    """HTTP response cache (resumable downloads)."""
+    return repo_path(cfg["paths"]["http_cache"])
+
+
+def load_collinfo(cfg: dict) -> list[dict]:
+    """Download (once) and parse Common Crawl's collinfo.json."""
+    url = cfg["sources"]["cc_collinfo"]
+    dest = net.download_file(url, raw_dir(cfg, "commoncrawl", "collinfo.json"), cfg)
+    info = json.loads(dest.read_text(encoding="utf-8"))
+    log_file(dest, url, len(info), repo_path(cfg["paths"]["data_log"]))
+    return info
+
+
+def crawls_in_window(collinfo: list[dict], start: date, end: date) -> pd.DataFrame:
+    """Crawls whose midpoint falls in [start, end], plus the nearest crawl on each side.
+
+    The outside neighbours let the first and last weeks blend two crawls. Columns: crawl_id, from,
+    to, midpoint, in_window; sorted by midpoint.
+    """
+    df = pd.DataFrame(collinfo).rename(columns={"id": "crawl_id"})
+    df = df.dropna(subset=["from", "to"])[["crawl_id", "from", "to"]].copy()
+    df["from"] = pd.to_datetime(df["from"], utc=True)
+    df["to"] = pd.to_datetime(df["to"], utc=True)
+    df["midpoint"] = df["from"] + (df["to"] - df["from"]) / 2
+    df = df.sort_values("midpoint").reset_index(drop=True)
+    lo_ts = pd.Timestamp(start, tz="UTC")
+    hi_ts = pd.Timestamp(end, tz="UTC") + pd.Timedelta(days=1)
+    df["in_window"] = (df["midpoint"] >= lo_ts) & (df["midpoint"] < hi_ts)
+    idx = np.flatnonzero(df["in_window"].to_numpy())
+    if len(idx) == 0:
+        raise ValueError(f"no crawl midpoints between {start} and {end}")
+    lo, hi = max(idx[0] - 1, 0), min(idx[-1] + 1, len(df) - 1)
+    return df.iloc[lo : hi + 1].reset_index(drop=True)
+
+
+def tranco_for_date(d: date, cfg: dict) -> pd.DataFrame:
+    """Tranco top-1M list for date `d` (downloaded once, logged): columns rank, domain."""
+    ymd = d.strftime("%Y%m%d")
+    api = cfg["sources"]["tranco_date_api"].format(yyyymmdd=ymd)
+    meta = json.loads(net.fetch(api, cfg, cache=http_cache(cfg)))
+    if not meta.get("available"):
+        raise RuntimeError(f"Tranco has no list for {ymd}: {meta}")
+    dest = raw_dir(cfg, "tranco", f"tranco_{ymd}_{meta['list_id']}.csv")
+    net.download_file(meta["download"], dest, cfg)
+    df = pd.read_csv(dest, header=None, names=["rank", "domain"], dtype={"domain": str})
+    log_file(dest, meta["download"], len(df), repo_path(cfg["paths"]["data_log"]))
+    log.info("Tranco %s (list %s): %d domains", ymd, meta["list_id"], len(df))
+    return df
+
+
+def bucket_labels(buckets: list[int]) -> list[str]:
+    """Rank-bucket labels such as '1-1000', '1001-10000'."""
+    return [f"{lo + 1}-{hi}" for lo, hi in pairwise([0, *buckets])]
+
+
+def allocate(n: int, sizes: pd.Series) -> pd.Series:
+    """Split n equally across buckets; a bucket that runs out passes its share to the others."""
+    if n > sizes.sum():
+        raise ValueError(f"asked for {n} domains, only {sizes.sum()} available")
+    alloc = pd.Series(0, index=sizes.index)
+    while (remaining := n - alloc.sum()) > 0:
+        open_ = alloc.index[alloc < sizes]
+        share, extra = divmod(remaining, len(open_))
+        want = pd.Series(share, index=open_)
+        want.iloc[:extra] += 1
+        alloc[open_] = np.minimum(alloc[open_] + want, sizes[open_])
+    return alloc
+
+
+def sample_panel(tranco: pd.DataFrame, n: int, buckets: list[int], seed: int) -> pd.DataFrame:
+    """Stratified sample of `n` domains across rank buckets: columns domain, rank, bucket."""
+    labels = bucket_labels(buckets)
+    tr = tranco.assign(bucket=pd.cut(tranco["rank"], bins=[0, *buckets], labels=labels))
+    tr = tr.dropna(subset=["bucket"])
+    sizes = tr["bucket"].value_counts().reindex(labels, fill_value=0)
+    alloc = allocate(n, sizes)
+    rng = np.random.default_rng(seed)
+    parts = [tr[tr["bucket"] == b].sample(n=int(k), random_state=rng) for b, k in alloc.items()]
+    panel = pd.concat(parts).sort_values("rank").reset_index(drop=True)
+    panel["bucket"] = panel["bucket"].astype(str)
+    log.info("panel: %d domains, per bucket %s", len(panel), alloc.to_dict())
+    return panel[["domain", "rank", "bucket"]]
+
+
+def assign_groups(panel: pd.DataFrame, train_share: float, seed: int) -> pd.Series:
+    """'train' or 'eval' per domain: within each bucket, the lowest seeded hashes go to train."""
+    key = f"{seed:016d}"[-16:]
+    h = pd.util.hash_pandas_object(panel["domain"], index=False, hash_key=key)
+    order = h.groupby(panel["bucket"]).rank(method="first")
+    n_bucket = panel.groupby("bucket")["domain"].transform("size")
+    is_train = order <= np.round(train_share * n_bucket)
+    return pd.Series(np.where(is_train, "train", "eval"), index=panel.index, name="benign_group")
+
+
+def surt_prefix(domain: str) -> str:
+    """SURT key prefix for a domain, e.g. 'www.Example.com' -> 'com,example)/'."""
+    host = domain.strip().lower().rstrip(".")
+    host = host.removeprefix("www.")
+    return ",".join(reversed(host.split("."))) + ")/"
+
+
+def load_cluster_idx(crawl: str, cfg: dict) -> pd.DataFrame:
+    """Download (once) and parse a crawl's cluster.idx: columns surt, file, offset, length."""
+    parsed = repo_path(cfg["paths"]["interim"]) / "commoncrawl" / f"{crawl}_cluster_idx.parquet"
+    if parsed.exists():
+        return pd.read_parquet(parsed)
+    url = f"{cfg['sources']['cc_data']}/cc-index/collections/{crawl}/indexes/cluster.idx"
+    dest = net.download_file(url, raw_dir(cfg, "commoncrawl", crawl, "cluster.idx"), cfg)
+    df = pd.read_csv(
+        dest,
+        sep="\t",
+        header=None,
+        names=["key", "file", "offset", "length", "cluster_id"],
+        dtype={"key": str, "file": str},
+        quoting=csv.QUOTE_NONE,
+        keep_default_na=False,
+    )
+    log_file(dest, url, len(df), repo_path(cfg["paths"]["data_log"]))
+    df["surt"] = df["key"].str.split(" ", n=1).str[0]
+    if not df["surt"].is_monotonic_increasing:
+        raise ValueError(f"{crawl} cluster.idx is not sorted by SURT key")
+    df = df[CDX_COLUMNS]
+    parsed.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(parsed, index=False)
+    log.info("%s cluster.idx: %d blocks", crawl, len(df))
+    return df
+
+
+def blocks_for_prefix(surts: np.ndarray, prefix: str) -> range:
+    """Indices of index blocks that can hold keys starting with `prefix` (sorted `surts`)."""
+    end = prefix[:-1] + chr(ord(prefix[-1]) + 1)
+    first = int(np.searchsorted(surts, prefix, side="left"))
+    last = int(np.searchsorted(surts, end, side="left"))
+    return range(max(first - 1, 0), max(last, first))
+
+
+def plan_blocks(
+    domains: pd.Series, cluster_idx: pd.DataFrame, max_blocks: int, seed: int
+) -> pd.DataFrame:
+    """Blocks to fetch per domain: columns domain, prefix, block. Large domains get a seeded
+    random subset of `max_blocks` of their blocks, so their URLs are not just the alphabetically
+    first paths."""
+    surts = cluster_idx["surt"].to_numpy(dtype=object)
+    rng = np.random.default_rng(seed)
+    rows = []
+    for domain in domains:
+        prefix = surt_prefix(domain)
+        blocks = np.array(blocks_for_prefix(surts, prefix))
+        if len(blocks) > max_blocks:
+            blocks = np.sort(rng.choice(blocks, size=max_blocks, replace=False))
+        rows.extend((domain, prefix, int(b)) for b in blocks)
+    return pd.DataFrame(rows, columns=["domain", "prefix", "block"])
+
+
+def _fetch_block(crawl: str, row: pd.Series, cfg: dict) -> pd.Series:
+    url = f"{cfg['sources']['cc_data']}/cc-index/collections/{crawl}/indexes/{row['file']}"
+    rng_header = {"Range": f"bytes={row['offset']}-{row['offset'] + row['length'] - 1}"}
+    body = net.fetch(url, cfg, cache=http_cache(cfg), headers=rng_header)
+    return pd.Series(gzip.decompress(body).decode("utf-8", "replace").splitlines(), dtype=str)
+
+
+def _split_cdx(lines: pd.Series) -> pd.DataFrame:
+    """CDX lines -> surt, timestamp, payload (JSON) and host_key (SURT host part + ')/')."""
+    parts = lines.str.split(" ", n=2, expand=True).reindex(columns=[0, 1, 2])
+    parts.columns = ["surt", "timestamp", "payload"]
+    parts["host_key"] = parts["surt"].str.split(")", n=1).str[0] + ")/"
+    return parts
+
+
+def _select(cand: pd.DataFrame, cap: int, seed: int) -> pd.DataFrame:
+    """Keep up to `cap` URLs per domain: non-root URLs first, random order within each kind."""
+    rng = np.random.default_rng(seed)
+    cand = cand.assign(_r=rng.random(len(cand)))
+    cand = cand.sort_values(["domain", "non_root", "_r"], ascending=[True, False, True])
+    return cand.groupby("domain", sort=False).head(cap).drop(columns="_r")
+
+
+def cc_urls_from_index(
+    crawl: str, domains: pd.Series, cluster_idx: pd.DataFrame, cfg: dict, seed: int
+) -> pd.DataFrame:
+    """Benign URLs for `domains` in one crawl, via Range requests on index blocks (cached).
+
+    Keeps captures with status 200 and HTML mime (detected mime when present), one row per SURT
+    key, then up to `urls_per_domain` per domain. Columns: crawl_id, domain, surt, url, timestamp,
+    non_root, n_candidates (distinct HTML pages found before the cap).
+    """
+    b = cfg["benign"]
+    plan = plan_blocks(domains, cluster_idx, b["max_blocks_per_domain"], seed)
+    ids = plan["block"].unique()
+    blocks = cluster_idx.iloc[ids].assign(block=ids)
+    fetched = [
+        _split_cdx(_fetch_block(crawl, row, cfg)).assign(block=row["block"])
+        for _, row in blocks.iterrows()
+    ]
+    lines = (
+        pd.concat(fetched, ignore_index=True) if fetched else _split_cdx(pd.Series([], dtype=str))
+    )
+    joined = plan.merge(lines, on="block")
+    joined = joined[joined["host_key"] == joined["prefix"]]
+    log.info(
+        "%s: %d domains, %d blocks, %d domain lines", crawl, len(domains), len(ids), len(joined)
+    )
+
+    payload = joined["payload"].fillna("")
+    mime = payload.str.extract(_MIME_DETECTED_RE)[0].fillna(payload.str.extract(_MIME_RE)[0])
+    cand = pd.DataFrame(
+        {
+            "domain": joined["domain"].to_numpy(),
+            "surt": joined["surt"].to_numpy(),
+            "timestamp": joined["timestamp"].to_numpy(),
+            "url": payload.str.extract(_URL_RE)[0].to_numpy(),
+            "status": payload.str.extract(_STATUS_RE)[0].to_numpy(),
+            "mime": mime.to_numpy(),
+        }
+    )
+    keep = (cand["status"] == "200") & (cand["mime"] == "text/html") & cand["url"].notna()
+    log.info("%s: kept %d of %d captures (status 200, text/html)", crawl, keep.sum(), len(cand))
+    cand = cand[keep].drop_duplicates(subset=["domain", "surt"])
+    escaped = cand["url"].str.contains("\\", regex=False)
+    cand.loc[escaped, "url"] = cand.loc[escaped, "url"].map(lambda u: json.loads(f'"{u}"'))
+    cand["non_root"] = cand["surt"].str.split(")", n=1).str[1] != "/"
+    cand["n_candidates"] = cand.groupby("domain")["surt"].transform("size")
+    out = _select(cand, b["urls_per_domain"], seed)
+    out.insert(0, "crawl_id", crawl)
+    log.info("%s: %d URLs for %d domains after cap", crawl, len(out), out["domain"].nunique())
+    return out[["crawl_id", "domain", "surt", "url", "timestamp", "non_root", "n_candidates"]]

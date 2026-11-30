@@ -30,7 +30,7 @@ Always report LF results on their own before any result that uses canary labels.
 5. Commit the step on the `build` branch (never on `main`): `make lint` and `make test` green first,
    one commit per step. Message: a short imperative title naming the work (e.g. `Scaffold project`,
    `Build phishing timelines`), never step numbers or the word "step", plus a short body.
-   Never commit `data/` or `.venv/`.
+   Never commit `data/` or `.venv/`. Never push: the user reviews the commits and pushes them.
 6. Stop and report: what was built, files changed, test results, the numbers the step asks for,
    and any deviation from the design. Wait for the human before the next step.
 7. If the design is ambiguous or wrong, ask. Do not silently redesign.
@@ -46,7 +46,7 @@ Always report LF results on their own before any result that uses canary labels.
 
 **Files**
 - `data/raw/` is immutable. Log every download in `data/raw/data_log.csv` via `src/datalog.py`
-  (key: file name + sha256).
+  (key: path under `data/raw` + sha256).
 - Ask before deleting or overwriting files outside `data/interim/`, `data/processed/`, `reports/`.
 
 **Leakage**
