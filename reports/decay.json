@@ -1,0 +1,66 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "h1": {
+    "realistic logreg": {
+      "r_val": 0.9421965317919075,
+      "recall_last": 0.8546153846153847,
+      "value": 0.08758114717652288,
+      "ci_lo": 0.04489039665827857,
+      "ci_hi": 0.12875291875662018,
+      "supported": true,
+      "n_val_phish": 173,
+      "n_last_phish": 1300,
+      "threshold": 0.6293153173951752
+    },
+    "realistic hgb": {
+      "r_val": 0.4797687861271676,
+      "recall_last": 0.40692307692307694,
+      "value": 0.07284570920409067,
+      "ci_lo": -0.0019392395187002697,
+      "ci_hi": 0.14320540874857998,
+      "supported": false,
+      "n_val_phish": 173,
+      "n_last_phish": 1300,
+      "threshold": 0.9999999120072436
+    },
+    "dev logreg": {
+      "r_val": 0.8511434511434511,
+      "recall_last": 0.713853703069725,
+      "value": 0.13728974807372618,
+      "ci_lo": 0.12007983296358053,
+      "ci_hi": 0.15650848558742866,
+      "supported": true,
+      "n_val_phish": 2405,
+      "n_last_phish": 17526,
+      "threshold": 0.9837933209059485
+    }
+  },
+  "primary": "realistic logreg"
+}

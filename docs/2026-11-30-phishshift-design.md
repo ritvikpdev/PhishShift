@@ -11,7 +11,7 @@ the earlier draft and why.
 - [x] 3 Full phishing timelines and campaigns
 - [x] 4 Full benign domain panel and static-set label checks
 - [x] 5 Warehouse, both backgrounds and modes, shortcut audit
-- [ ] 6 Features, models, calibration, decay curve (H1)
+- [x] 6 Features, models, calibration, decay curve (H1)
 - [ ] 7 Rules and attack families
 - [ ] 8 All signals on slices and references
 - [ ] 9 Null, threshold calibration, tiers, real drift, lead time
@@ -84,6 +84,14 @@ the earlier draft and why.
   option A: both classes restricted to URLs with a path or query (`scope.path_bearing_only`), audit
   0.642, within [0.50, 0.70]; 201,845 phishing URLs remain. Reuse and ratios are provisional (step 1
   benign sample only). Open: measured reuse and ratios on the panel at the final rerun.
+- 2026-11-30 step 6: `make models` (51 s; `reports/decay.md`, `reports/figures/decay_curve.png`,
+  data/processed/results/weekly_metrics.parquet). All 29 engineered features; FeaturePipe (logreg:
+  scaled engineered + TF-IDF; hgb: engineered + 100-component SVD); isotonic calibration with prior
+  correction; `src/decay.py` (weekly recall with campaign-block CIs, H1 statistic over the last 13
+  weeks). Provisional run: realistic logreg H1 = 0.088 [0.045, 0.129]. Not a finding: with the step 1
+  benign sample (about 40 training domains) the fixed threshold gives about 21% FPR on unseen benign
+  domains instead of 1%, and hgb is badly calibrated (threshold near 1.0, validation recall 0.48).
+  Open: both must be re-read on the panel at the final rerun.
 
 ---
 
@@ -546,13 +554,17 @@ reuse_factor(stream) -> float
 risky_slice(df, scores, cutoff) -> tuple[DataFrame, DataFrame]
 novel_slice(df, novelty, cutoff) -> tuple[DataFrame, DataFrame];  drop_labels(df) -> DataFrame
 # src/features.py
-fit_bins(ref) -> dict;  engineered(df, bins, keywords=None) -> DataFrame
+fit_bins(ref) -> dict;  engineered(df, bins, keywords=None, shared_hosts=None) -> DataFrame  # 29 columns
 UrlVectorizer.fit/transform;  HashedNgrams.fit/transform;  transactions(df, bins, vocab) -> list[frozenset]
 # src/models.py
+FeaturePipe(kind, cfg, seed).fit/transform     # logreg: scaled engineered + TF-IDF; hgb: engineered + SVD
 train(df, kind, cfg, seed) -> TrainedModel
     # model, pipe, calibrator, prior_odds, threshold, r_val, train_url_keys, train_benign_domain_keys
 score(m, df) -> ndarray;  calibrated(m, df, mode) -> ndarray     # prior-corrected
 exclude_seen(df, m) -> DataFrame     # drops seen URLs and benign URLs from the model's training domains
+# src/decay.py (H1)
+weekly_metrics(model, stream, week_col, fpr, n_boot, seed) -> DataFrame   # recall at t with block CI
+h1_statistic(model, last, n_boot, seed) -> dict   # r_val minus last-weeks recall, CI, supported
 # src/metrics.py
 recall_at_fpr(y, s, fpr);  recall_at_threshold(y, s, t);  calibrate_threshold(benign_scores, fpr)
 prevalence_precision(tpr, fpr, pi);  block_bootstrap(fn, y, s, groups, n, seed);  psi(ref, now, bins, eps)
@@ -658,6 +670,7 @@ features: {char_ngrams: [3, 5], char_min_df: 5, char_max_features: 300000, token
            url_stopwords: [http, https, www, html, htm, php, index, com],
            sensitive_keywords: [login, verify, update, secure, account, banking, confirm]}
 model: {val_fraction: 0.2, fpr: 0.01, calibration: isotonic, prior_correction: true,
+        h1_last_weeks: 13,   # H1 "last quarter" = the final 13 study weeks
         logreg: {C: 1.0, max_iter: 2000, class_weight: balanced}, hgb: {max_iter: 300},
         prevalence: ["1:10", "1:100", "1:1000"], bootstrap_n: 500}
 audit: {features: [https, root_path, trailing_slash, has_query], auc_min: 0.50, auc_max: 0.70}

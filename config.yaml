@@ -50,6 +50,7 @@ features: {char_ngrams: [3, 5], char_min_df: 5, char_max_features: 300000, token
            url_stopwords: [http, https, www, html, htm, php, index, com],
            sensitive_keywords: [login, verify, update, secure, account, banking, confirm]}
 model: {val_fraction: 0.2, fpr: 0.01, calibration: isotonic, prior_correction: true,
+        h1_last_weeks: 13,   # H1 "last quarter" = the final 13 study weeks
         logreg: {C: 1.0, max_iter: 2000, class_weight: balanced}, hgb: {max_iter: 300},
         prevalence: ["1:10", "1:100", "1:1000"], bootstrap_n: 500}
 audit: {features: [https, root_path, trailing_slash, has_query], auc_min: 0.50, auc_max: 0.70}

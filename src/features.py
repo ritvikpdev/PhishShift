@@ -18,7 +18,7 @@ _URL_RE = (
 )
 _TOKEN_SPLIT = re.compile(r"[/.\-_?=&:]+")
 _IPV4 = r"^\d{1,3}(?:\.\d{1,3}){3}$"
-#: Engineered columns built so far; step 6 completes the design's 29.
+#: The design's 29 engineered columns (design 4.1).
 ENGINEERED = [
     "url_len",
     "host_len",
@@ -42,6 +42,13 @@ ENGINEERED = [
     "is_https",
     "n_keywords",
     "tld_freq",
+    "longest_digit_run",
+    "n_tokens",
+    "mean_token_len",
+    "entropy_url",
+    "entropy_host",
+    "entropy_path",
+    "is_shared_host",
 ]
 
 
@@ -67,13 +74,40 @@ def fit_bins(ref: pd.DataFrame) -> dict:
     }
 
 
-def engineered(df: pd.DataFrame, bins: dict, keywords: list[str] | None = None) -> pd.DataFrame:
-    """Engineered URL features (unscaled). Uses only the URL text: never source columns."""
-    url = df["url"]
+def shannon_entropy(text: pd.Series) -> np.ndarray:
+    """Shannon entropy (bits) of each string's byte distribution, vectorised via a sparse count
+    matrix (strings x 256 byte values)."""
+    raw = [t.encode("utf-8", "replace") for t in text]
+    lengths = np.fromiter((len(b) for b in raw), dtype=np.int64, count=len(raw))
+    codes = np.frombuffer(b"".join(raw), dtype=np.uint8)
+    rows = np.repeat(np.arange(len(raw)), lengths)
+    counts = sparse.csr_matrix(
+        (np.ones(len(codes)), (rows, codes)), shape=(len(raw), 256)
+    )  # duplicates are summed
+    counts.sum_duplicates()
+    p = counts.data / np.repeat(np.maximum(lengths, 1), np.diff(counts.indptr))
+    out = np.zeros(len(raw))
+    np.add.at(out, np.repeat(np.arange(len(raw)), np.diff(counts.indptr)), -p * np.log2(p))
+    return out
+
+
+def engineered(
+    df: pd.DataFrame,
+    bins: dict,
+    keywords: list[str] | None = None,
+    shared_hosts: list[str] | None = None,
+) -> pd.DataFrame:
+    """The 29 engineered URL features (unscaled). Uses only the URL text: never source columns."""
+    url = df["url"].reset_index(drop=True)  # positional index; restored at the end
     p = split_url(url)
     n = url.str.len().replace(0, 1)
     kw = keywords or []
     lower = url.str.lower()
+    tokens = lower.str.split(r"[/.\-_?=&:]+", regex=True).explode()
+    tokens = tokens[tokens.str.len() > 0]
+    shared = np.zeros(len(url), dtype=bool)
+    for h in shared_hosts or []:
+        shared |= (p["host"].eq(h) | p["host"].str.endswith("." + h)).to_numpy()
     out = pd.DataFrame(
         {
             "url_len": url.str.len(),
@@ -98,9 +132,28 @@ def engineered(df: pd.DataFrame, bins: dict, keywords: list[str] | None = None) 
             "is_https": p["scheme"].str.lower().eq("https"),
             "n_keywords": sum(lower.str.count(re.escape(k)) for k in kw) if kw else 0,
             "tld_freq": p["tld"].map(bins["tld_freq"]).fillna(0.0),
+            "longest_digit_run": url.str.extractall(r"(\d+)")[0]
+            .str.len()
+            .groupby(level=0)
+            .max()
+            .reindex(range(len(url)), fill_value=0)
+            .to_numpy(),
+            "n_tokens": tokens.groupby(level=0)
+            .size()
+            .reindex(range(len(url)), fill_value=0)
+            .to_numpy(),
+            "mean_token_len": tokens.str.len()
+            .groupby(level=0)
+            .mean()
+            .reindex(range(len(url)), fill_value=0)
+            .to_numpy(),
+            "entropy_url": shannon_entropy(url),
+            "entropy_host": shannon_entropy(p["host"]),
+            "entropy_path": shannon_entropy(p["path"]),
+            "is_shared_host": shared,
         },
-        index=df.index,
     )
+    out.index = df.index
     return out[ENGINEERED].astype(float)
 
 

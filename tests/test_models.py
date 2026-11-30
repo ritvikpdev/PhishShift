@@ -47,6 +47,25 @@ def test_exclude_seen_drops_urls_and_benign_training_domains(tmp_path):
     assert models.exclude_seen(new, m)["url_key"].tolist() == [10_001, 10_002]
 
 
-def test_other_kinds_not_yet(tmp_path):
-    with pytest.raises(NotImplementedError):
-        models.train(_training(), "hgb", small_cfg(tmp_path), seed=0)
+def test_hgb_trains_and_unknown_kind_raises(tmp_path):
+    cfg = small_cfg(tmp_path)
+    cfg["features"]["svd_components"] = 8
+    cfg["model"]["hgb"]["max_iter"] = 30
+    df = _training()
+    m = models.train(df, "hgb", cfg, seed=0)
+    s = models.score(m, df)
+    assert s[df.label == 1].mean() > s[df.label == 0].mean() + 0.3
+    assert m.val is not None and set(m.val.columns) == {"label", "score", "group"}
+    with pytest.raises(ValueError, match="kind"):
+        models.train(df, "svm", cfg, seed=0)
+
+
+def test_logreg_uses_engineered_and_text_features(tmp_path):
+    cfg = small_cfg(tmp_path)
+    m = models.train(_training(), "logreg", cfg, seed=0)
+    x = m.pipe.transform(_training().head(3))
+    from src.features import ENGINEERED
+
+    assert x.shape[1] == len(ENGINEERED) + len(m.pipe.vec.char.vocabulary_) + len(
+        m.pipe.vec.tok.vocabulary_
+    )
