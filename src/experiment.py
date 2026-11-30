@@ -7,6 +7,7 @@ the fixed anchor weeks; `run_table` turns any run's later weeks into a signal ta
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 from scipy import sparse
 
@@ -126,3 +127,85 @@ def z_of(
         )
         z["z_c1"] = ((c1 - mean) / sd if sd and sd > 0 else c1 * float("nan")).reindex(z.index)
     return z.loc[z.index > setup.n_train + setup.n_ref]
+
+
+def _slice_mask(setup: Setup, rows: pd.DataFrame) -> pd.Series:
+    """Rows in the risky or the novel slice (the URLs that can raise an LF alarm)."""
+    c = setup.ref.cutoffs
+    return (rows["score"] > c["risky"]) | (rows["novelty"] > c["novel"])
+
+
+def explain_context(setup: Setup, donors: pd.DataFrame, cfg: dict) -> dict:
+    """Once per family: transactions of the anchor's slices and the family signature (top items by
+    growth from the whole anchor to the donors; evaluation only)."""
+    from src import explain, features
+
+    r, f = setup.ref.rules, cfg["features"]
+    args = (r["bins"], r["vocab"], f["sensitive_keywords"], cfg["shared_hosts"])
+    tx_anchor = features.transactions(setup.anchor, *args)
+    mask = _slice_mask(setup, setup.ref.anchor_rows).to_numpy()
+    sample = donors.sample(n=min(len(donors), 5000), random_state=cfg["seed"])
+    signature = explain.family_signature(
+        features.transactions(sample, *args), tx_anchor, cfg["explain"]["signature_items"]
+    )
+    return {
+        "tx_ref": [t for t, m in zip(tx_anchor, mask, strict=True) if m],
+        "signature": signature,
+        "args": args,
+    }
+
+
+def explain_alarm(
+    setup: Setup,
+    cache: radar.UrlCache,
+    injected: pd.DataFrame,
+    alarm_week: int,
+    ctx: dict,
+    cfg: dict,
+) -> tuple[dict, list[str]]:
+    """Emerging patterns in the slices over the `explain.window_weeks` weeks ending at the alarm,
+    FDR-filtered and merged into themes; whether a theme recovers the injected family. Returns a
+    record and up to `explain.examples` defanged example URLs of the best theme."""
+    from src import explain, features, patterns
+    from src.url_parser import defang
+
+    e = cfg["explain"]
+    window = injected[
+        injected["synthetic_week"].between(alarm_week - e["window_weeks"] + 1, alarm_week)
+    ].reset_index(drop=True)
+    rows, _, _ = cache.take(drop_labels(window))
+    now = window[_slice_mask(setup, rows).to_numpy()].reset_index(drop=True)
+    tx_now = features.transactions(now, *ctx["args"])
+    ep = patterns.emerging_patterns(
+        ctx["tx_ref"],
+        tx_now,
+        e["min_support"],
+        e["min_count"],
+        e["min_growth"],
+        cfg["patterns"]["max_len"],
+    )
+    sig = explain.significant_patterns(ep, e["fdr_q"])
+    themes = explain.group_themes(sig, tx_now, e["theme_jaccard"], e["examples"])
+    injected_mask = now["is_injected"].to_numpy(dtype=bool)
+    prec = [injected_mask[t].mean() if len(t) else 0.0 for t in themes["rows"]]
+    best = int(np.argmax(prec)) if prec else None
+    record = {
+        "alarm_week": int(alarm_week),
+        "slice_urls": int(len(now)),
+        "patterns": int(len(ep)),
+        "significant": int(len(sig)),
+        "themes": int(len(themes)),
+        "signature": " & ".join(ctx["signature"]),
+        "best_theme_items": " & ".join(themes["items"].iloc[best]) if best is not None else "",
+        "best_theme_precision": float(prec[best]) if best is not None else 0.0,
+        "best_theme_share": float(themes["share"].iloc[best]) if best is not None else 0.0,
+        "recovered": explain.theme_recovered(
+            themes, ctx["signature"], injected_mask, e["min_theme_precision"]
+        ),
+    }
+    examples = (
+        [defang(now["url"].iloc[i]) for i in themes["example_rows"].iloc[best]]
+        if best is not None
+        else []
+    )
+    return record, examples

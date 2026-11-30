@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -92,7 +92,7 @@ reports/detection.md: scripts/run_09_detection.py config.yaml src/detect.py src/
 detection: reports/detection.md  ## Step 9: calibrated thresholds, real-drift alarms, lead time
 
 # Step 10: core injection grid, the headline H2 test
-reports/injection_core.md: scripts/run_10_core_grid.py config.yaml src/inject.py src/evaluate.py src/experiment.py src/detect.py src/radar.py reports/detection.md | $(VENV)/.installed
+reports/injection_core.md: scripts/run_10_core_grid.py config.yaml src/inject.py src/evaluate.py src/experiment.py src/detect.py src/radar.py src/explain.py src/patterns.py reports/detection.md | $(VENV)/.installed
 	$(PY) -m scripts.run_10_core_grid
 
 grid: reports/injection_core.md  ## Step 10: core injection grid (H2)
@@ -102,6 +102,12 @@ reports/stress.md: scripts/run_11_stress.py config.yaml src/canary.py src/inject
 	$(PY) -m scripts.run_11_stress
 
 stress: reports/stress.md  ## Step 11: canary + FUSED, stress grid (H3)
+
+# Step 12: explanation summary (themes are mined inside the core grid, step 10)
+reports/explain.md: scripts/run_12_explain.py config.yaml reports/injection_core.md | $(VENV)/.installed
+	$(PY) -m scripts.run_12_explain
+
+explain: reports/explain.md  ## Step 12: theme recovery (H4 part 1)
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

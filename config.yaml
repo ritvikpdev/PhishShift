@@ -67,7 +67,7 @@ detect: {recent_weeks: 5, cusum_k: 0.5, cusum_h_default: 4.0, max_false_alarms_p
          calib_seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109],
          check_seeds: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209],
          lead_max_lag: 4, perm_block: 4, n_perm: 1000}
-explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05,
+explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05, min_rate: 0.10,
           theme_jaccard: 0.5, examples: 3, signature_items: 3, min_theme_precision: 0.5,
           recovery_target: 0.80}
 action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,

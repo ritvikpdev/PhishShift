@@ -29,6 +29,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make detection` | Calibrate thresholds on null runs, real-drift alarms, lead time |
 | `make grid` | Core injection grid: inject 10 families, compare detectors (H2) |
 | `make stress` | Canary + FUSED tier, stress grid: slow, mixed, benign shift (H3) |
+| `make explain` | Theme recovery summary (themes are mined inside `make grid`) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -95,14 +96,14 @@ lists (never committed, especially to a public repository) and grows to several 
 | 9 | Detection, threshold calibration | Done (provisional numbers) | `make detection`: [report](reports/detection.md); thresholds matched to 1 false alarm per 26 weeks |
 | 10 | Core injection grid (H2, headline) | Done (provisional numbers) | `make grid`: [report](reports/injection_core.md); 240 injected runs |
 | 11 | Canary and FUSED tier (H3) | Done (provisional numbers) | `make stress`: [report](reports/stress.md); stratified canary CI undercovers at 50 labels |
-| 12 | Explanation (H4) | | |
+| 12 | Explanation (H4) | Done (provisional numbers) | `make explain`: [report](reports/explain.md); theme recovery 53% (target 80%) |
 | 13 | Labeling budget and policies (H4) | | |
 | 14 | Confirmation, replication, sensitivity | | |
 | 15 | Optional registry enrichment | | |
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 326 passing (about 17 s), including a contract test that every function in design section 5
+Tests: 341 passing (about 16 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)

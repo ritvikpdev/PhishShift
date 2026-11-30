@@ -17,7 +17,7 @@ the earlier draft and why.
 - [x] 9 Null, threshold calibration, tiers, real drift, lead time
 - [x] 10 Core injection grid (headline, H2)
 - [x] 11 Canary and FUSED tier, stress grid (H3)
-- [ ] 12 Explanation (H4 part 1)
+- [x] 12 Explanation (H4 part 1)
 - [ ] 13 Action: labeling budget, policies (H4 part 2)
 - [ ] 14 Confirmation, replication, sensitivity
 - [ ] 15 Optional registry enrichment
@@ -141,6 +141,14 @@ the earlier draft and why.
   It stays monitoring only. Speed-ups for the final rerun (results unchanged: 4,320 grid rows
   identical): score each URL once (calibrate_scores), grid recomputes only weeks up to onset +
   horizon (step 10: 728 s -> 325 s), families reused when the phishing data is unchanged.
+- 2026-11-30 step 12: explanation computed inside the core grid at LF's first alarm on step
+  injections at `explain.min_rate` (10%) or more (no second pass over the data); `make explain`
+  summarises (`reports/explain.md`; defanged examples stay in data/). Themes: emerging patterns in
+  the risky and novel slices over the last 4 weeks vs the anchor's slices, BH-filtered, merged at
+  Jaccard 0.5. Provisional: recovery 53% of 90 runs (target 80%, not met); 71% given an LF alarm;
+  30% / 57% / 73% at 10% / 20% / 40%. Finding: the signature (top items by growth) favours rare
+  TLDs, so a theme can isolate the family perfectly yet miss it (family 11: precision 1.0 on
+  roblox look-alikes, signature .ml/.ge/.py); recorded, not tuned.
 
 ---
 
@@ -665,12 +673,15 @@ prepare(con, cfg, mode, kind, base_seed, exclude_families=()) -> Setup   # train
 later_weeks(monitored, setup) -> DataFrame;  run_table(setup, cache, later, weeks=None) -> DataFrame
 canary_table(setup, cache, later, cfg, seed, n_boot=0) -> DataFrame   # weekly C1, canary recall
 z_of(setup, table, canary_weeks=None) -> DataFrame   # null from the reference weeks; adds z_c1
+explain_context(setup, donors, cfg) -> dict   # anchor-slice transactions, family signature
+explain_alarm(setup, cache, injected, alarm_week, ctx, cfg) -> tuple[dict, list[str]]   # themes, recovery
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
 paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p
 holm(pvalues) -> Series;  hypothesis_report(results_dir) -> DataFrame   # H1 to H4: statistic, CI, supported
 # src/explain.py
 significant_patterns(ep, q) -> DataFrame;  group_themes(ep, tx_now, jaccard, examples) -> DataFrame
+pattern_rows(ep, tx_now) -> list[ndarray]   # supporting rows per pattern
 family_signature(tx_donors, tx_anchor, n_items) -> list[str]
 theme_recovered(themes, signature, injected_mask, min_precision) -> bool
 # src/policy.py
@@ -762,7 +773,7 @@ detect: {recent_weeks: 5, cusum_k: 0.5, cusum_h_default: 4.0, max_false_alarms_p
          calib_seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109],
          check_seeds: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209],
          lead_max_lag: 4, perm_block: 4, n_perm: 1000}
-explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05,
+explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr_q: 0.05, min_rate: 0.10,
           theme_jaccard: 0.5, examples: 3, signature_items: 3, min_theme_precision: 0.5,
           recovery_target: 0.80}
 action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,

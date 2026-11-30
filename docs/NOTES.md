@@ -330,10 +330,40 @@ phishing links are almost never in the sample. It is kept for monitoring only.
 
 ---
 
+## Step 12: Explaining an alarm in plain patterns (H4, part 1)
+
+**What.** When LF raises an alarm, the watchdog now says *what changed*, as short plain patterns
+such as "many new links ending in `.dev`, on a shared hosting platform, with one subdomain".
+
+**Why.** An alarm alone is not useful: a person needs to know what to look at. H4 asks whether these
+explanations actually point at the real change.
+
+**How.** At the alarm, we take the suspicious links of the last 4 weeks (the highest-scored and the
+newest-looking ones) and look for combinations of simple features (ending, words in the address,
+length, number of subdomains, ...) that became at least 5 times more common than in the training
+weeks. A statistics check keeps only patterns unlikely to be chance, and overlapping patterns are
+merged into **themes**. To test it, we use the planted attacks of step 10: a theme "recovers" the
+attack if it contains one of the attack's most typical features and at least half of the links it
+describes are the planted ones. For speed, this runs inside step 10, while the planted traffic is
+still in memory. *Provisional result:* themes recover the planted attack in 53% of runs (target 80%;
+not met), 71% when LF actually alarmed, and more often for bigger attacks (73% at 40%).
+*Finding:* the "most typical features" are chosen by how much they grew, which favours rare
+country endings; so a theme can isolate the attack perfectly and still not count. One attack of
+fake "roblox" links was isolated with 100% precision but its typical features were `.ml`, `.ge`,
+`.py`. We record this; we do not change the rule after seeing results.
+
+> **Terms.** *Emerging pattern*: a feature combination that became much more common. *Theme*:
+> merged overlapping patterns describing one change. *Precision*: share of a theme's links that are
+> really the planted ones. *Signature*: an attack's most typical features.
+
+**Key note:** example links for each theme are kept only in `data/` (defanged), never in reports.
+
+---
+
 ## Coming next
 
-- **Steps 12-13 (H4):** explain alarms in plain patterns, and test whether choosing links to label
-  smartly beats choosing randomly.
+- **Step 13 (H4):** test whether choosing links to label smartly beats choosing randomly, and
+  compare retraining schedules.
 - **Step 14:** confirmation runs (other model, other mode, real timeline), replication on the second
   feed, side checks with the ready-made datasets.
 - **Steps 15-17:** optional extra data, final figures and demo, and a clean full rerun.

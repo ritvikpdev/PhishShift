@@ -56,8 +56,9 @@ def thresholds(cfg: dict) -> dict[str, float]:
     return out
 
 
-def run_family(fam: int, cfg: dict, th: dict) -> list[dict]:
-    """Every (seed, type, rate) of one family, all detectors."""
+def run_family(fam: int, cfg: dict, th: dict) -> tuple[list[dict], list[dict]]:
+    """Every (seed, type, rate) of one family, all detectors; plus the explanation (step 12) at
+    LF's first alarm on step injections at `explain_min_rate` or more."""
     grid, inj = cfg["inject"]["grids"]["core"], cfg["inject"]
     con = duckdb.connect(str(repo_path(cfg["paths"]["duckdb"])), read_only=True)
     setup = experiment.prepare(con, cfg, MODE, KIND, cfg["seed"], (fam,))
@@ -77,7 +78,8 @@ def run_family(fam: int, cfg: dict, th: dict) -> list[dict]:
     cache = radar.UrlCache.build(setup.ref, pd.concat([*runs.values(), donors], ignore_index=True))
     onset = setup.n_train + setup.n_ref + inj["onset_monitor_week"]
     detectors = ["LF", "LF+E1", *experiment.DETECTORS[1:], *ablations(cfg)]
-    records = []
+    ctx = experiment.explain_context(setup, donors, cfg)
+    records, explained = [], []
     for s, later in runs.items():  # loop over seeds
         pre = experiment.run_table(setup, cache, later)
         pre = pre[pre["synthetic_week"] < onset]
@@ -97,6 +99,7 @@ def run_family(fam: int, cfg: dict, th: dict) -> list[dict]:
                 z = experiment.z_of(setup, pd.concat([pre, post], ignore_index=True))
                 for det in detectors:
                     alarms = detect.tier_alarms(z, det, th, cfg)
+                    found = inject.detection(alarms, onset, horizon)
                     records.append(
                         {
                             "family_id": int(fam),
@@ -105,11 +108,20 @@ def run_family(fam: int, cfg: dict, th: dict) -> list[dict]:
                             "seed": s,
                             "detector": det,
                             "threshold": th["LF" if det == "LF+E1" else det],
-                            **inject.detection(alarms, onset, horizon),
+                            **found,
                         }
                     )
+                    if det == "LF" and kind == "step" and rate >= cfg["explain"]["min_rate"]:
+                        base = {"family_id": int(fam), "rate": rate, "seed": s}
+                        if found["detected"]:
+                            rec, ex = experiment.explain_alarm(
+                                setup, cache, injected, onset + found["delay_weeks"], ctx, cfg
+                            )
+                            explained.append({**base, "lf_alarm": True, **rec, "examples": ex})
+                        else:
+                            explained.append({**base, "lf_alarm": False, "recovered": False})
     log.info("family %s done: %d records", fam, len(records))
-    return records
+    return records, explained
 
 
 def h2(cfg: dict, res: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
@@ -163,6 +175,15 @@ def main() -> None:
         ]
         jobs = [delayed(run_family)(f, cfg, th) for f in picked]
         records = Parallel(n_jobs=cfg["compute"]["grid_jobs"])(jobs)
+        themes = pd.DataFrame([e for _, ex in records for e in ex])
+        out_res = repo_path(cfg["paths"]["results"])
+        themes.drop(columns="examples", errors="ignore").assign(
+            benign_status=prov["status"]
+        ).to_parquet(out_res / "themes.parquet", index=False)
+        themes[["family_id", "rate", "seed", "examples"]].dropna().to_parquet(
+            out_res / "theme_examples.parquet", index=False
+        )  # defanged URLs: stays in data/, never in reports
+        records = [r for r, _ in records]
         res = pd.DataFrame([r for rs in records for r in rs]).assign(
             grid="core",
             background="stationary",
@@ -171,7 +192,6 @@ def main() -> None:
             benign_status=prov["status"],
             benign_source=prov["source"],
         )
-        out_res = repo_path(cfg["paths"]["results"])
         res.to_parquet(out_res / "injection_results.parquet", index=False)
         h2_table, supported = h2(cfg, res)
         power = res.pivot_table(
