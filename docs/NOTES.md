@@ -1,0 +1,341 @@
+# PhishShift notes: what we did, why, and how
+
+Plain-language notes for every build step. Each step has: **What** we did, **Why**, **How**, a few
+**Terms** explained, and one **Key note** to remember. Updated after every step.
+
+> **Results are provisional.** Until the full set of normal (benign) web addresses finishes
+> downloading, every number below comes from a small stand-in sample. Provisional numbers show
+> that the pipeline works; they are not findings. The final numbers come from one rerun at the end.
+
+## The project in one paragraph
+
+Companies stop phishing links with a filter that learned from past examples. Attackers keep
+changing tricks, so a filter trained once slowly misses more, and nobody notices until damage is
+done. PhishShift is a watchdog for such a filter. Every week it looks at the links passing through,
+**without anyone labeling them**, and asks: is the filter going stale, what changed, and which few
+links should a person check to fix it? We test four claims:
+
+- **H1:** a filter trained once gets worse over time.
+- **H2 (the headline):** our label-free detector (**LF**) notices a new attack sooner than standard
+  detectors, when all of them are allowed the same number of false alarms.
+- **H3:** a small weekly sample of labeled links (a "canary") helps on slow changes.
+- **H4:** the watchdog's explanations are right, and choosing smart links to label beats random ones.
+
+We test in realistic traffic: **1 phishing link per 100 normal ones**.
+
+---
+
+## Step 0: Set up the project
+
+**What.** We created the project's folders, one settings file (`config.yaml`), a list of software
+versions, shortcut commands (`make test`, `make lint`, ...), and the basic tools every later step
+uses: reading settings, logging messages, recording downloads, downloading safely from the web, and
+reading git history.
+
+**Why.** Results must be reproducible: anyone should get the same numbers from the same data. Every
+tunable number lives in one settings file, so nothing is hidden in the code. Safety comes first:
+the project handles real phishing links, and must never visit one by accident.
+
+**How.** The download tool has an **allowlist**: it refuses to contact any website that is not on a
+short list (Common Crawl, Tranco, HuggingFace, UCI), even if a download is redirected. Every
+downloaded file is recorded with a fingerprint, so we can prove later that it never changed. Data
+files are never committed to git. *Decision:* we use Python 3.15 (the only version installed) instead
+of the planned 3.11; every needed library supports it.
+
+> **Terms.** *Settings file*: one place holding every number the project uses (e.g. the 1:100
+> ratio). *Allowlist*: the only websites the code may contact. *Fingerprint (sha256)*: a code computed
+> from a file's contents; if one byte changes, the code changes. *Test*: a small automatic check that
+> a piece of code does what it should.
+
+**Key note:** the code cannot contact a phishing website. It is blocked in code, not by promise.
+
+---
+
+## Step 1: Collect the data and check it
+
+**What.** We downloaded all raw data: the history of two public phishing feeds (OpenPhish and
+Phishing.Database), Common Crawl's index of normal web pages, the Tranco list of popular websites,
+and two ready-made datasets (HuggingFace and UCI). Then we checked the facts the plan relied on and
+tested whether collecting normal web addresses was practical.
+
+**Why.** We need phishing links *with dates* (to see change over time) and normal links from the
+same period. Before building on any of it, we check that the data says what we assumed.
+
+**How.** The phishing feeds are stored in git, so their history gives us snapshots over time. For
+normal links we never visit websites: Common Crawl (a free archive that photographs the web about
+once a month) publishes an index of the pages it saved, and we read only that index. A test on 200
+websites over 2 monthly crawls showed it works, but at Common Crawl's speed the full plan would
+take about 650 hours.
+
+Decisions made here:
+- **OpenPhish changed how often it publishes** on 2025-06-03: about every minute before, every
+  12 hours after. Short-lived phishing links were caught before and missed after, which would look
+  like an attack change. *Decision:* keep only the snapshots at 00:00 and 12:00 for the whole period.
+- **Common Crawl is slow** (it throttles requests). *Decision:* a fixed set of 2,900 websites, up to
+  50 pages each, and later crawls only check websites that had pages before; then (for the 3-day
+  deadline) 9 crawls spread across the two years, fetched ends-first so any partial download still
+  covers the whole period.
+
+> **Terms.** *Crawl*: one monthly snapshot of the web by Common Crawl. *Index*: the catalogue of
+> what a crawl saved. *Throttling*: a server answering "slow down" (HTTP 503). *Tranco*: a research
+> list of the most popular websites.
+
+**Key note:** the normal-link download is the slowest part of the project; it runs in the
+background for about two days, and the final results wait for it.
+
+---
+
+## Step 2: A tiny end-to-end run (the "walking skeleton")
+
+**What.** We built the smallest possible version of every stage and ran them all together on the
+first 16 weeks: clean the links, store them, build weekly traffic, train a filter, compute a drift
+signal, raise alarms, find new patterns, and retrain with 200 labeled links.
+
+**Why.** It is much cheaper to find plumbing problems (a column with the wrong name, a step that
+cannot read the previous one's output) on a toy run than at the end. It also fixed the "shape" of
+every part, so later steps only make the insides better.
+
+**How.** Each week had 11 phishing and 1,100 normal links (still 1:100). The filter trained on 4
+weeks; 4 weeks set the normal level; 8 weeks were watched. Example of what it showed: 200 randomly
+chosen links contained exactly 1 phishing link, which is what 1:100 traffic predicts and why
+choosing links smartly matters (H4). *Decision:* the skeleton reuses the step 1 sample, so it never
+downloads anything.
+
+> **Terms.** *Pipeline*: the chain of stages from raw data to results. *Integration test*: a test
+> that runs the whole chain, not one piece.
+
+**Key note:** `make skeleton` must keep working; it is the check that the whole chain still runs.
+
+---
+
+## Step 3: When each phishing link appeared, and which links belong together
+
+**What.** For every phishing link we found when it was first and last seen. Then we grouped
+near-copies of the same attack into **campaigns** and placed each campaign in the week it first
+appeared.
+
+**Why.** If a filter trains on one link of an attack and is tested on its near-twin, it looks
+smarter than it is (**leakage**). Grouping campaigns keeps a whole attack on one side. We also need
+dates to measure change.
+
+**How.** Near-copies were found by comparing short chunks of letters between links (for example,
+`login-secure1.xyz/acct` and `login-secure2.xyz/acct` share most chunks), using a fast method
+(MinHash) that estimates overlap without comparing every pair. Results: 375,476 distinct phishing
+links in 343,272 campaigns; the biggest campaign holds only 0.09% of links, so no runaway merging.
+We also found that OpenPhish's snapshot size dropped from 500 to 300 links on 2025-04-22, with a
+two-week outage around then. The second feed (Phishing.Database) has 42 usable weeks; four weeks
+holding huge backlog dumps (up to 522,000 links) were excluded.
+
+> **Terms.** *Campaign*: a group of near-identical phishing links from one attack. *Leakage*: when
+> test data secretly overlaps training data, making results look too good. *MinHash*: a fast way to
+> estimate how similar two texts are.
+
+**Key note:** because we keep only two snapshots a day, phishing links that live less than about
+12 hours are under-represented, equally across the whole period.
+
+---
+
+## Step 4: The normal-link pool and the labels of the ready-made datasets
+
+**What.** We summarised the pool of normal links and checked what the labels mean in the two
+ready-made datasets (which number means phishing).
+
+**Why.** Getting a label backwards would silently flip every result that uses those datasets.
+
+**How.** The documentation could not settle it: the UCI page states both conventions, and the
+HuggingFace page says nothing. So we let the data decide: the label whose links sit on websites
+already known to host phishing (from OpenPhish) is the phishing label. Result: HuggingFace uses
+1 = phishing; UCI uses 0 = phishing. Both are stored as 1 = phishing. A first check based on
+website popularity pointed the wrong way for UCI, because a lot of phishing is hosted on popular
+platforms (Google Sites, Firebase, Weebly).
+
+> **Terms.** *Label*: the answer attached to each link (phishing or normal). *Reuse factor*: how
+> many times on average each normal link is reused across weeks (we keep it at 3 or less).
+
+**Key note:** these two datasets are used only for side checks, never for the main results.
+
+---
+
+## Step 5: Storing everything, building weekly traffic, and checking for shortcuts
+
+**What.** We put all links into one database, built weekly "traffic" in two flavours, and ran a
+**shortcut audit**.
+
+**Why.** The two flavours answer different questions. The **real timeline** shows real change over
+two years (for H1). The **no-change background** shuffles whole campaigns into made-up weeks, so
+nothing changes over time; any alarm on it is a false alarm, which lets us measure false alarms
+fairly and plant attacks at a known moment (for H2). The audit checks whether the two classes can be
+told apart by trivial features of how we collected them rather than by what they are.
+
+**How.** Normal websites are split once into a training group and a test group, so the filter is
+never tested on a website it trained on. The audit trains a model on four trivial features (https,
+bare-domain link, trailing slash, has a query). It scored 0.795 (0.5 means a coin flip), far too high:
+bare-domain links like `evil-login.xyz/` were 43% of phishing but 0.2% of normal links, because our
+normal-link collection preferred pages with a path. *Decision:* keep only links with a path or a
+query, in both classes. The audit then scored 0.642, within the allowed range; 54% of phishing links
+remain, at least 298 every week.
+
+> **Terms.** *Database (warehouse)*: one store of all links with their facts. *No-change
+> (stationary) background*: traffic made to have no change over time. *Shortcut*: a cheap clue that
+> separates the classes because of how the data was collected. *ROC-AUC*: a 0-to-1 score of how well
+> something separates two groups; 0.5 is guessing.
+
+**Key note:** results cover links with a path; bare-domain phishing is out of scope.
+
+---
+
+## Step 6: Training the filter and measuring how it decays (H1)
+
+**What.** We trained a phishing filter once on the first 8 weeks and measured, for every later
+week, what share of phishing it still catches.
+
+**Why.** This is H1: if a filter does not get worse over time, there is nothing for a watchdog to
+watch.
+
+**How.** The filter (logistic regression) reads 29 features of each link (length, digits, dots,
+how random it looks, and so on) and the link's text in chunks. A second model type (gradient
+boosting) is a cross-check. The filter's cut-off is set so it flags 1% of normal links on held-out
+data, then kept fixed. Uncertainty ranges come from resampling whole campaigns. *Provisional
+result:* the filter catches 0.088 less phishing in the last 13 weeks than at the start (range
+0.045 to 0.129). But the stand-in data is too small: on normal websites it never saw, the filter
+flags about 21% of them instead of 1%, so this number is not a finding yet.
+
+> **Terms.** *Recall*: share of phishing links the filter catches. *False positive rate*: share of
+> normal links it wrongly flags. *Threshold*: the score above which a link is flagged.
+> *Confidence interval (CI)*: the range the true value probably lies in.
+
+**Key note:** check the false positive rate on the real data at the final run before trusting H1.
+
+---
+
+## Step 7: Simple patterns and attack families
+
+**What.** We found simple rules (for example, "a link with one subdomain is phishing") and grouped
+phishing links into **attack families** by how they look.
+
+**Why.** Rules feed one of the drift signals (links matching no known rule are suspicious).
+Families are what we plant into the no-change traffic later, to test whether detectors notice a
+new attack (H2).
+
+**How.** Rules are mined with "support" measured within each class; at 1:100, a phishing rule could
+never reach a high share of *all* links. Families come from k-means clustering of the link text; one
+"family" turned out to be a catch-all holding 47% of phishing, so it is excluded, and 10 families
+(2,700 to 15,000 links each) were picked. The top rules exposed another collection shortcut: normal
+links almost never had a subdomain (0.1% against 60.4% of phishing), because the index lookup only
+matched each website's exact name. *Decision:* collect normal links from subdomains too
+(`blog.example.com`, `docs.example.com`); this costs about 10% more downloading, and the download was
+restarted.
+
+> **Terms.** *Rule*: "if a link has X, it is usually phishing (or normal)". *Support*: how often a
+> pattern occurs. *Cluster / family*: a group of similar-looking phishing links.
+
+**Key note:** the shortcut audit now also checks subdomains; on the stand-in data it reads 0.851,
+because the stand-in sample was collected before the subdomain fix. It must pass on the real data.
+
+---
+
+## Step 8: Weekly drift signals
+
+**What.** Every week we measure how different the week's unlabeled traffic is from normal, with
+several **signals**, each looking at a different kind of change.
+
+**Why.** The whole point is to notice a stale filter without waiting for labels.
+
+**How.** The signals: S1, have the letter patterns shifted; S2, what share of links matches no known
+rule; S3, how new-looking the links are; S4, how big the "suspicious" groups are; D1, have the
+features the filter relies on most shifted; E1, the filter's own estimate of how much it catches;
+plus the standard baselines B1 to B3. They are computed on three groups of links (the highest-scored
+5%, the newest-looking 2%, and everything) and against two references (the training weeks, and the
+last 5 weeks). To keep this fast, each link's inputs are computed once and reused. Signals are only
+ever given the link text and the week, never the answer; tests check this.
+
+> **Terms.** *Signal*: one weekly number describing the traffic. *Slice*: a subgroup of links
+> (risky, novel, whole). *Anchor*: the traffic during the training weeks. *Reference*: what a
+> signal compares against.
+
+**Key note:** signals never see labels; that is what makes LF "label-free".
+
+---
+
+## Step 9: Turning signals into alarms, fairly
+
+**What.** We turned signals into alarms and tuned every detector so it raises at most **1 false
+alarm per 26 weeks** on traffic where nothing changes.
+
+**Why.** Comparing detectors is only fair at the same false-alarm rate: any detector can look fast
+if it is allowed to cry wolf.
+
+**How.** Each signal is turned into a "how unusual is this week" score against the 12 reference
+weeks. A **CUSUM** adds up small unusual weeks until the total passes a threshold. Thresholds are
+tuned on 10 no-change runs and checked on 10 others. On the real timeline we count real-drift alarms
+and test whether a signal moves before the filter's catch-rate drops (lead time). *Provisional
+results:* LF raised 14 alarms on the real timeline; baseline B1 tracks the catch-rate drop closely.
+LF's check on the second set of no-change runs gave 1.8 false alarms per 26 weeks instead of 1,
+because 10 runs are few.
+
+> **Terms.** *z-score*: how many "normal wobbles" a value is away from normal. *CUSUM*: a running
+> sum that alarms when small unusual changes keep piling up. *Null run*: a no-change run. *Lead
+> time*: how early a signal moves before the problem shows.
+
+**Key note:** consider more no-change runs at the final run if LF's false-alarm check stays above 1.
+
+---
+
+## Step 10: Planting attacks to test the headline claim (H2)
+
+**What.** We planted a known attack family into no-change traffic and recorded which detector
+noticed first. This is the headline test.
+
+**Why.** On real data we never know exactly when an attack started; with a planted attack we do,
+so we can measure delay precisely.
+
+**How.** For each of the 10 families: remove it from training (so it is truly new to the filter),
+then from week 5 of watching replace 5%, 10%, 20% or 40% of weekly phishing with that family, either
+all at once ("step") or growing over 8 weeks ("ramp"). With 3 random repeats that is 240 runs. Each
+detector's delay is counted, and a miss counts as the longest delay plus one week. LF is compared
+with each baseline, with a correction for making several comparisons. A bug found here: rebuilding
+the database erased the family labels, which would also have left the planted family in the
+background. Fixed, with a guard. A speed-up cut this step from 12 to 5.5 minutes with identical
+results. *Provisional result:* **H2 not supported**. LF beats 4 of 6 baselines clearly (2.0 to 2.6
+weeks faster), but baseline B3 is slightly better and S3 is level.
+
+> **Terms.** *Injection*: planting a known change. *Censored delay*: the delay, with a miss counted
+> as horizon + 1 weeks. *Holm correction*: a stricter test used when making several comparisons.
+
+**Key note:** do not change LF because of the provisional H2 result; the test was fixed in advance.
+
+---
+
+## Step 11: A small labeled sample, the combined alarm, and harder tests (H3)
+
+**What.** We added a **canary**: every week, 100 links are labeled. We also added **FUSED**, an
+alarm that fires when either LF or the canary fires, and ran harder tests (a slow 16-week change,
+two families at once, and a change in normal traffic only).
+
+**Why.** H3 asks whether a few labels help where LF alone is weak, especially on slow changes.
+
+**How.** Half the canary is spread across all score levels (to estimate how much the filter
+catches); the other half comes from the "blind spot": new-looking links the filter lets through.
+FUSED gives LF and the canary half the false-alarm allowance each, so it is held to the same limit
+as everyone else. *Provisional result:* **H3 not supported**. FUSED is not faster than LF on slow
+change, and it is slightly over its false-alarm allowance. *Finding:* the canary's estimate of
+how much the filter catches is right on average, but its uncertainty range is far too narrow: it
+contains the truth in only 6% of test runs at 1:100 (15% at 1:5). With only 50 labels, the missed
+phishing links are almost never in the sample. It is kept for monitoring only.
+
+> **Terms.** *Canary*: a small sample of labeled links used as an early warning. *Blind spot*:
+> links that look new but the filter passes. *FUSED*: an alarm from LF or the canary.
+
+**Key note:** at 1:100, 50 labels a week cannot measure the catch rate; even 2,000 are not enough.
+
+---
+
+## Coming next
+
+- **Steps 12-13 (H4):** explain alarms in plain patterns, and test whether choosing links to label
+  smartly beats choosing randomly.
+- **Step 14:** confirmation runs (other model, other mode, real timeline), replication on the second
+  feed, side checks with the ready-made datasets.
+- **Steps 15-17:** optional extra data, final figures and demo, and a clean full rerun.
+- **Final run:** once the 9 planned crawls are in, switch to the real normal-link data and rerun
+  steps 4 to 11 (about 80 minutes), then report final numbers.

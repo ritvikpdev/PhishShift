@@ -7,6 +7,7 @@ standard baselines at the same false-alarm rate?
 
 - Design and build order: [docs/2026-11-30-phishshift-design.md](docs/2026-11-30-phishshift-design.md)
 - Rules for building (workflow, leakage, safety): [CLAUDE.md](CLAUDE.md)
+- Plain-language notes for every step (what, why, how, key notes): [docs/NOTES.md](docs/NOTES.md)
 
 ## Setup
 

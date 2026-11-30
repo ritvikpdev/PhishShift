@@ -27,6 +27,9 @@ Always report LF results on their own before any result that uses canary labels.
 4. Tick the step, add one dated line to **Build log** in the design doc, and update `README.md`
    (build branch): the Progress table, verified facts, and any setup or deviation change. Keep it
    short. The `main` branch README is plain-language only; change it only when asked.
+   Also add the step to `docs/NOTES.md`: plain-language What / Why / How (about half a page, with
+   examples), a short Terms box, decisions made in the step, results marked provisional until
+   final, and one Key note to remember.
 5. Commit the step on the `build` branch (never on `main`): `make lint` and `make test` green first,
    one commit per step. Message: a short imperative title naming the work (e.g. `Scaffold project`,
    `Build phishing timelines`), never step numbers or the word "step", plus a short body.
