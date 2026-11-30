@@ -1,55 +1,73 @@
-# PhishShift
+# PhishShift: build branch
 
-**A watchdog that notices when a phishing-link detector starts falling behind, before anyone has to
-check it by hand.**
+A drift monitor for a phishing URL classifier. Each week it reads unlabeled URL traffic, detects that
+the model is going stale, explains what changed, and chooses what to label to fix it. The headline
+question: at 1 phishing : 100 benign, does the label-free detector catch injected drift earlier than
+standard baselines at the same false-alarm rate?
 
-## The problem
+- Design and build order: [docs/2026-11-30-phishshift-design.md](docs/2026-11-30-phishshift-design.md)
+- Rules for building (workflow, leakage, safety): [CLAUDE.md](CLAUDE.md)
 
-Phishing links lead to fake pages, such as a copy of your bank's login page, that trick people into
-handing over passwords or payment details. Companies stop many of these links automatically, using a
-filter that learned from past examples what phishing links look like.
+## Setup
 
-Attackers keep changing their tricks, though. A filter trained once slowly starts missing the new
-kinds of links, and usually nobody notices until the damage is done. The normal way to find out is to
-have people check thousands of links by hand, which is slow and expensive.
+Python 3.15 and git. Everything runs through `make`:
 
-## What PhishShift does
+| Command | What it does |
+|---|---|
+| `make venv` | Create `.venv` and install pinned `requirements.txt` |
+| `make test` / `make lint` | pytest (offline, synthetic data) / ruff check + format check |
+| `make check-env` | Create data folders, record versions in `reports/env_check.json` |
+| `make acquire` | Download sources, run the benign feasibility test, write `reports/verification_report.md` |
 
-Every week, PhishShift looks at the links passing through the filter. Nobody has to label them as
-safe or dangerous first. It answers three questions:
+`config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
 
-1. **Is the filter going stale?** Are new kinds of links showing up that it was never trained on?
-2. **What changed?** It describes the change in plain terms, for example "many new links on unusual
-   web addresses that contain the word *verify*".
-3. **What should a person check to fix it?** It picks a small set of links for a person to review.
-   The filter then relearns from those links, so a few hundred checks do the work of thousands.
+## Ground rules
 
-## How it works, in short
+- `data/` is git-ignored: URL lists are never committed. `data/raw/` is immutable, and every download
+  is logged by name and sha256 in `data/raw/data_log.csv`.
+- No request ever goes to a phishing host. All HTTP goes through `src/net.py`, which refuses hosts
+  outside `network.allowed_hosts`, redirects included. Phishing data comes only from git history and
+  archive files.
+- Wall time and peak memory per step go to `reports/runtime.csv`.
 
-Think of it like a smoke detector for the filter:
+## Progress
 
-1. **Learn what normal looks like.** It studies a few months of everyday link traffic.
-2. **Compare every new week to normal.** It looks for new shapes, words and patterns in the links.
-3. **Wait for a real trend.** A single odd week is ignored. A change that keeps building up raises
-   an alarm.
-4. **Explain and act.** It summarises what is new and suggests which links a person should check.
+| # | Step | Status | Result |
+|---|---|---|---|
+| 0 | Scaffold | Done | Tree, config, Makefile, base modules (config, log, datalog, net, gitrepo, runtime) |
+| 1 | Acquire and verify sources | In progress | Sources downloaded and checked; benign feasibility test running |
+| 2 | Walking skeleton | | |
+| 3 | Phishing timelines and campaigns | | |
+| 4 | Benign domain panel, label checks | | |
+| 5 | Warehouse, streams, shortcut audit | | |
+| 6 | Models and decay curve (H1) | | |
+| 7 | Rules and attack families | | |
+| 8 | Signals | | |
+| 9 | Detection, threshold calibration | | |
+| 10 | Core injection grid (H2, headline) | | |
+| 11 | Canary and FUSED tier (H3) | | |
+| 12 | Explanation (H4) | | |
+| 13 | Labeling budget and policies (H4) | | |
+| 14 | Confirmation, replication, sensitivity | | |
+| 15 | Optional registry enrichment | | |
+| 16 | Results freeze and demo | | |
+| 17 | Reproducibility pass | | |
 
-## Where the data comes from
+Tests: 58 passing (about 3 s).
 
-- Public lists of phishing links that security groups have reported.
-- Ordinary web links from a free public archive of the web, taken from popular, legitimate websites.
+## Facts verified so far (2026-11-30)
 
-**Safety:** PhishShift never visits a phishing link. It only reads the text of the address.
+| Source | Measured |
+|---|---|
+| OpenPhish feed (git) | 15 MB clone; 12,170 commits to `feed.txt`, 2024-10-12 to 2026-11-30 |
+| Phishing.Database (blobless git) | 1.3 MB clone, 2,775 commits; link files move from a top-level file to a split folder on 2025-12-23 |
+| Common Crawl | 26 crawls (2024-42 to 2026-47, one neighbour each side of the window); `cluster.idx` about 121 MB per crawl |
+| Tranco 2024-10-14 | 1,000,000 domains |
+| HuggingFace / UCI | 886,181 / 235,795 rows, as in the design |
 
-## How we will know if it works
+## Deviations from the design
 
-We test it on realistic traffic, where about 1 link in every 100 is phishing. We secretly slip in a
-new wave of attack links and measure how quickly PhishShift raises the alarm compared with standard
-methods. Every method gets the same budget for false alarms, so the comparison is fair.
-
-We will report the results whether they are good or bad.
-
-## Status
-
-Work in progress. The project is being built step by step on the `build` branch. This page will be
-updated with results when they are ready.
+- Python 3.15 instead of 3.11; the only interpreter installed (approved).
+- `net.get` gained a host allowlist, a redirect limit, and an adaptive per-host slowdown on 429/503
+  (Common Crawl throttles steadily). `max_retries` raised from 5 to 8.
+- 26 crawls instead of 25: CC-MAIN-2026-47 was published after the design was written.
