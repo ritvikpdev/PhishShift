@@ -104,7 +104,8 @@ def load_star_schema(con, phish: pd.DataFrame, benign: pd.DataFrame, cfg: dict) 
 
     phish: url (canonical), first_seen, last_seen, n_snapshots, campaign, week_key, weeks_spanned,
     source_name. benign: url (canonical), domain, crawl_id, crawl_midpoint, benign_group, bucket,
-    source_name. With `scope.path_bearing_only`, root-only URLs of both classes are dropped first.
+    source_name, optionally family_id (campaigns take their URLs' most common family). With
+    `scope.path_bearing_only`, root-only URLs of both classes are dropped first.
     Benign URLs keep their earliest crawl; benign domains whose identity ever appears as a phishing
     identity are dropped.
     """
@@ -194,6 +195,24 @@ def load_star_schema(con, phish: pd.DataFrame, benign: pd.DataFrame, cfg: dict) 
         .reset_index()
         .assign(family_id=pd.array([None] * p["campaign_key"].nunique(), dtype="Int32"))
     )
+    if "family_id" in p.columns and p["family_id"].notna().any():
+        # Campaign family = the most common family among its URLs (from step 7's families.parquet).
+        top = (
+            p.dropna(subset=["family_id"])
+            .groupby(["campaign_key", "family_id"])
+            .size()
+            .rename("n")
+            .reset_index()
+            .sort_values(["campaign_key", "n", "family_id"])
+            .drop_duplicates("campaign_key", keep="last")
+            .set_index("campaign_key")["family_id"]
+        )
+        camp["family_id"] = pd.array(camp["campaign_key"].map(top), dtype="Int32")
+        log.info(
+            "warehouse: %d of %d campaigns carry a family id",
+            camp["family_id"].notna().sum(),
+            len(camp),
+        )
 
     def naive(ts: pd.Series) -> pd.Series:
         return pd.to_datetime(ts, utc=True).dt.tz_localize(None)

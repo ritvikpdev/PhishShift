@@ -99,6 +99,6 @@ inject:
                      {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
-compute: {n_jobs: -1}
+compute: {n_jobs: -1, grid_jobs: 3}   # grid_jobs: families run in parallel (memory-bound)
 skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
 # skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume

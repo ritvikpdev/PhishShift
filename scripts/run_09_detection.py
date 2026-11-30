@@ -109,6 +109,11 @@ def main() -> None:
         con = duckdb.connect(str(repo_path(cfg["paths"]["duckdb"])), read_only=True)
         _, z = null_series(cfg, con)
         con.close()
+        res = repo_path(cfg["paths"]["results"])
+        res.mkdir(parents=True, exist_ok=True)
+        pd.concat([df.assign(seed=s) for s, df in z.items()]).reset_index().to_parquet(
+            res / "null_z.parquet", index=False
+        )
         th = calibrate(cfg, z)
         thresholds = dict(zip(th["detector"], th["threshold"], strict=True))
         alarms, lead = real_drift(cfg, thresholds)

@@ -26,6 +26,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make families` | Strong rules, families per block and global families (writes family ids to the warehouse) |
 | `make signals` | Signal table for every week, 3 slices x 2 references |
 | `make detection` | Calibrate thresholds on null runs, real-drift alarms, lead time |
+| `make grid` | Core injection grid: inject 10 families, compare detectors (H2) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
@@ -57,7 +58,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 7 | Rules and attack families | Done | `make families`: [report](reports/rules_families.md); 10 families picked for injection |
 | 8 | Signals | Done (provisional numbers) | `make signals`: [report](reports/signals.md); S1-S4, D1, E1, B1-B3 per slice and reference |
 | 9 | Detection, threshold calibration | Done (provisional numbers) | `make detection`: [report](reports/detection.md); thresholds matched to 1 false alarm per 26 weeks |
-| 10 | Core injection grid (H2, headline) | | |
+| 10 | Core injection grid (H2, headline) | Done (provisional numbers) | `make grid`: [report](reports/injection_core.md); 240 injected runs |
 | 11 | Canary and FUSED tier (H3) | | |
 | 12 | Explanation (H4) | | |
 | 13 | Labeling budget and policies (H4) | | |
@@ -66,7 +67,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 307 passing (about 16 s), including a contract test that every function in design section 5
+Tests: 320 passing (about 18 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)

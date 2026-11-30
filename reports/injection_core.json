@@ -1,0 +1,125 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "h2_supported": false,
+  "h2": [
+    {
+      "baseline": "baseline:b1",
+      "mean": 2.0083333333333333,
+      "ci_lo": 0.6886458333333334,
+      "ci_hi": 3.2230208333333334,
+      "p": 0.004,
+      "n_pairs": 240,
+      "p_holm": 0.012,
+      "lf_better": true
+    },
+    {
+      "baseline": "baseline:b2",
+      "mean": 2.595833333333333,
+      "ci_lo": 1.4269791666666667,
+      "ci_hi": 3.7030208333333325,
+      "p": 0.002,
+      "n_pairs": 240,
+      "p_holm": 0.012,
+      "lf_better": true
+    },
+    {
+      "baseline": "baseline:b3",
+      "mean": -0.6791666666666667,
+      "ci_lo": -1.5607291666666667,
+      "ci_hi": 0.10239583333333305,
+      "p": 0.1,
+      "n_pairs": 240,
+      "p_holm": 0.2,
+      "lf_better": false
+    },
+    {
+      "baseline": "baseline:s1",
+      "mean": 2.308333333333333,
+      "ci_lo": 1.7017708333333332,
+      "ci_hi": 2.9543749999999998,
+      "p": 0.002,
+      "n_pairs": 240,
+      "p_holm": 0.012,
+      "lf_better": true
+    },
+    {
+      "baseline": "baseline:s2",
+      "mean": 2.4791666666666665,
+      "ci_lo": 1.1478125,
+      "ci_hi": 3.5791666666666666,
+      "p": 0.002,
+      "n_pairs": 240,
+      "p_holm": 0.012,
+      "lf_better": true
+    },
+    {
+      "baseline": "baseline:s3",
+      "mean": 1.0416666666666667,
+      "ci_lo": -0.3458333333333333,
+      "ci_hi": 2.2896875,
+      "p": 0.132,
+      "n_pairs": 240,
+      "p_holm": 0.2,
+      "lf_better": false
+    }
+  ],
+  "thresholds": {
+    "LF": 1.5078125,
+    "baseline:b1": 2.7265625,
+    "baseline:b2": 4.4140625,
+    "baseline:b3": 2.2734375,
+    "baseline:s1": 3.9296875,
+    "baseline:s2": 2.0546875,
+    "baseline:s3": 2.9296875,
+    "lf:no_slice": 1.4375,
+    "lf:risky_only": 0.9296875,
+    "lf:novel_only": 0.6953125,
+    "lf:no_s4": 2.3046875,
+    "lf:no_d1": 1.890625,
+    "lf:no_cusum": 1.21875,
+    "lf:anchor_only": 0.984375,
+    "lf:s1_only": 6.734375,
+    "lf:s2_only": 4.7421875,
+    "lf:s3_only": 7.671875
+  },
+  "families": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    7,
+    9,
+    10,
+    11,
+    12
+  ],
+  "runs": 240
+}

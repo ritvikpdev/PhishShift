@@ -124,3 +124,21 @@ def test_scope_drops_root_only_urls_of_both_classes(tmp_path):
     assert "http://root-only.xyz/" in set(
         c2.execute("SELECT url_canonical FROM dim_url").df()["url_canonical"]
     )
+
+
+def test_family_ids_survive_a_rebuild(tmp_path):
+    cfg = small_cfg(tmp_path)
+    phish = _phish(6).assign(campaign=[0, 0, 0, 1, 1, 2], family_id=[4, 4, 9, 7, None, None])
+    benign = benign_frame(5, 2, CRAWLS, seed=0).assign(source_name="CommonCrawl")
+    benign["url"] = benign["url"].map(canonicalize)
+    c = duckdb.connect()
+    warehouse.create_schema(c)
+    warehouse.load_star_schema(c, phish, benign, cfg)
+    fam = c.execute(
+        "SELECT n_urls, family_id FROM dim_campaign ORDER BY n_urls DESC, family_id"
+    ).df()
+    assert fam["family_id"].tolist()[:2] == [
+        4,
+        7,
+    ]  # majority family; a campaign without ids stays NULL
+    assert fam["family_id"].isna().sum() == 1

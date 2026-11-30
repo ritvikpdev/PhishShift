@@ -137,7 +137,34 @@ def detector_series(z: pd.DataFrame, detector: str) -> pd.Series:
         return pd.concat(parts, axis=1).max(axis=1, skipna=True).rename(detector)
     if detector.startswith("baseline:"):
         return z[f"z_whole_anchor_{detector.split(':', 1)[1]}"].rename(detector)
+    if detector.startswith("lf:"):
+        return _lf_variant(z, detector.split(":", 1)[1]).rename(detector)
     raise ValueError(f"unknown detector {detector!r}")
+
+
+#: LF ablations (design 4.8): (slices, references, signals). no_cusum: LF with a plain threshold.
+LF_VARIANTS = {
+    "no_slice": (("whole",), ("anchor", "recent"), ("s1", "s2", "s3", "d1")),
+    "risky_only": (("risky",), ("anchor", "recent"), LF_SIGNALS),
+    "novel_only": (("novel",), ("anchor", "recent"), LF_SIGNALS),
+    "no_s4": (LF_SLICES, ("anchor", "recent"), ("s1", "s2", "s3", "d1")),
+    "no_d1": (LF_SLICES, ("anchor", "recent"), ("s1", "s2", "s3", "s4")),
+    "no_cusum": (LF_SLICES, ("anchor", "recent"), LF_SIGNALS),
+    "anchor_only": (LF_SLICES, ("anchor",), LF_SIGNALS),
+    "s1_only": (LF_SLICES, ("anchor", "recent"), ("s1",)),
+    "s2_only": (LF_SLICES, ("anchor", "recent"), ("s2",)),
+    "s3_only": (LF_SLICES, ("anchor", "recent"), ("s3",)),
+}
+
+
+def _lf_variant(z: pd.DataFrame, variant: str) -> pd.Series:
+    slices, refs, sigs = LF_VARIANTS[variant]
+    parts = [
+        z[[f"z_{sl}_{rf}_{sig}" for sig in sigs]].mean(axis=1, skipna=True)
+        for sl in slices
+        for rf in refs
+    ]
+    return pd.concat(parts, axis=1).max(axis=1, skipna=True)
 
 
 def tier_alarms(signals_df: pd.DataFrame, tier: str, thresholds: dict, cfg: dict) -> pd.Series:
@@ -152,6 +179,9 @@ def tier_alarms(signals_df: pd.DataFrame, tier: str, thresholds: dict, cfg: dict
         raise NotImplementedError("design step 11")
     base = "LF" if tier == "LF+E1" else tier
     series = detector_series(signals_df, base)
+    if tier == "lf:no_cusum":
+        alarms = series.fillna(-np.inf) > thresholds[base]
+        return alarms.rename(tier)
     alarms = cusum_series(series, d["cusum_k"], thresholds[base])["alarm"]
     if tier == "LF+E1":
         alarms = alarms & (signals_df["e1_drop"] > d["recall_drop_d"])

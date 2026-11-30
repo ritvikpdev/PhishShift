@@ -58,14 +58,17 @@ def later_weeks(monitored: pd.DataFrame, setup: Setup) -> pd.DataFrame:
     return monitored[monitored["synthetic_week"] > setup.n_train].reset_index(drop=True)
 
 
-def run_table(setup: Setup, cache: radar.UrlCache, later: pd.DataFrame) -> pd.DataFrame:
-    """Signal table (week x slice x reference) for the weeks in `later` (labels are dropped)."""
+def run_table(
+    setup: Setup, cache: radar.UrlCache, later: pd.DataFrame, weeks: list | None = None
+) -> pd.DataFrame:
+    """Signal table (week x slice x reference) for `weeks` (default: every week in `later`);
+    earlier weeks of `later` still serve as the recent reference. Labels are dropped."""
     rows_l, grams_l, x_l = cache.take(drop_labels(later))
     ref = setup.ref
     rows = pd.concat([ref.anchor_rows, rows_l], ignore_index=True)
     grams = sparse.vstack([ref.anchor_ngrams, grams_l], format="csr")
     x = sparse.vstack([setup.anchor_x, x_l], format="csr")
-    weeks = sorted(later["synthetic_week"].unique())
+    weeks = sorted(later["synthetic_week"].unique()) if weeks is None else weeks
     return radar.run_signals(ref, rows, grams, None, weeks, x=x)
 
 

@@ -15,7 +15,7 @@ the earlier draft and why.
 - [x] 7 Rules and attack families
 - [x] 8 All signals on slices and references
 - [x] 9 Null, threshold calibration, tiers, real drift, lead time
-- [ ] 10 Core injection grid (headline, H2)
+- [x] 10 Core injection grid (headline, H2)
 - [ ] 11 Canary and FUSED tier, stress grid (H3)
 - [ ] 12 Explanation (H4 part 1)
 - [ ] 13 Action: labeling budget, policies (H4 part 2)
@@ -121,6 +121,16 @@ the earlier draft and why.
   moves, as stated in 4.3). Lead time: B1 tracks the recall drop (rho 0.80 at lag 0, p 0.001); LF
   does not. All provisional. Open: consider more null seeds for the final run if LF's check rate
   stays above the cap.
+- 2026-11-30 step 10: `make grid` (728 s, 3 families in parallel; `reports/injection_core.md`,
+  data/processed/results/injection_results.parquet, hypothesis_h2.json). Injection (schedule,
+  inject, detection), paired censored delay with family-cluster bootstrap and Holm, LF ablations.
+  Bug found and fixed: a warehouse rebuild wiped the family ids written by step 7 (donor pools were
+  empty and the background would have kept the injected family); the loader now re-applies them from
+  families.parquet, and step 10 refuses to run on families with too few donors. Provisional result,
+  240 runs: H2 not supported. LF beats B1, B2, S1, S2 (Holm p 0.012) but not B3 (-0.68 weeks,
+  CI -1.56 to 0.10) or S3 (+1.04, CI -0.35 to 2.29); LF power 0.64, B3 0.77; LF+E1 never alarms.
+  Audit reads 0.851 on the provisional sample because it now checks subdomains, which the old
+  exact-host sample lacks. Open: final rerun on the panel.
 
 ---
 
@@ -640,7 +650,7 @@ tier_alarms(signals_df, tier, thresholds, cfg) -> Series            # LF | LF+E1
 lead_time(sig, drop, max_lag, block, n_perm, seed) -> DataFrame
 # src/experiment.py (stationary experiments)
 prepare(con, cfg, mode, kind, base_seed, exclude_families=()) -> Setup   # train once, fit reference
-later_weeks(monitored, setup) -> DataFrame;  run_table(setup, cache, later) -> DataFrame
+later_weeks(monitored, setup) -> DataFrame;  run_table(setup, cache, later, weeks=None) -> DataFrame
 z_of(setup, table) -> DataFrame   # null from the reference weeks; monitored weeks only
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
@@ -771,7 +781,7 @@ inject:
                      {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
-compute: {n_jobs: -1}
+compute: {n_jobs: -1, grid_jobs: 3}   # grid_jobs: families run in parallel (memory-bound)
 skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
 # skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume
 ```

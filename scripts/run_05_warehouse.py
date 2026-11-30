@@ -26,6 +26,10 @@ def load_warehouse(cfg: dict) -> tuple[duckdb.DuckDBPyConnection, dict]:
     """Rebuild the DuckDB file from the step 3 timeline and the configured benign pool."""
     phish = pd.read_parquet(repo_path(cfg["paths"]["interim"]) / "phish" / "openphish.parquet")
     phish = phish.assign(source_name="OpenPhish")
+    fam_path = repo_path(cfg["paths"]["interim"]) / "phish" / "families.parquet"
+    if fam_path.exists():  # step 7 output: keep family ids across warehouse rebuilds
+        fam = pd.read_parquet(fam_path, columns=["url", "family_id"])
+        phish = phish.merge(fam, on="url", how="left")
     pool = benign.load_benign_pool(cfg)
     prov = benign.benign_provenance(pool, cfg)
     pool = pool.assign(url=pool["url"].map(canonicalize), source_name="CommonCrawl")

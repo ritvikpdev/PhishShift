@@ -104,3 +104,14 @@ def test_z_table_ignores_text_columns():
     t = _signal_table().assign(run_id="r", background="chronological")
     z = detect.z_table(t, list(range(12)), "week")
     assert "z_whole_anchor_s1" in z.columns and not any("run_id" in c for c in z.columns)
+
+
+def test_lf_variants_and_plain_threshold():
+    t = _signal_table()
+    z = detect.z_table(t, list(range(12)), "week")
+    for v in detect.LF_VARIANTS:
+        s = detect.detector_series(z, f"lf:{v}")
+        assert len(s) == len(z) and s.name == f"lf:{v}"
+    cfg = {"detect": {"cusum_k": 0.5, "recall_drop_d": 0.05}}
+    plain = detect.tier_alarms(z.loc[12:], "lf:no_cusum", {"lf:no_cusum": 2.0}, cfg)
+    assert plain.loc[20:].sum() >= 5 and not plain.loc[:19].any()
