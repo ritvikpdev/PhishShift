@@ -219,6 +219,11 @@ window.
   (decided 2026-11-30, for a 3-day deadline: 9 of 26 crawls, fetched coarse to fine so any prefix
   spans the window; remaining crawls are added when time allows), otherwise `provisional`. Final numbers come from rerunning on the complete panel; provisional numbers are
   never reported as findings.
+- **Subdomains (decided 2026-11-30 after step 7):** the lookup first matched each panel domain's exact
+  host only, so canonical benign URLs had a subdomain 0.1% of the time against 60.4% for phishing, a
+  collection artifact the top rules picked up. Each lookup now covers the host and all its subdomains
+  (`include_subdomains`), still capped at `max_blocks_per_domain` random blocks (about 10% more
+  requests). The shortcut audit gained `has_subdomain`.
 - Each benign URL is assigned to its earliest crawl only. Drop benign domains whose identity ever appears
   as a phishing identity (shared-hosting platforms are keyed by full host).
 
@@ -542,7 +547,10 @@ tranco_for_date(d, cfg) -> DataFrame;  sample_panel(tranco, n, buckets, seed) ->
 allocate(n, bucket_sizes) -> Series   # equal split; a bucket that runs out passes its share on
 assign_groups(panel, train_share, seed) -> Series    # train | eval, stratified by bucket
 load_cluster_idx(crawl, cfg) -> DataFrame;  surt_prefix(domain) -> str
-blocks_for_prefix(surts, prefix) -> range;  plan_blocks(domains, cluster_idx, max_blocks, seed) -> DataFrame
+blocks_for_prefix(surts, prefix) -> range;  blocks_for_range(surts, lo, hi) -> range
+surt_root(domain) -> str;  host_range(domain, include_subdomains) -> tuple[str, str]
+plan_blocks(domains, cluster_idx, max_blocks, seed, include_subdomains=False) -> DataFrame
+host_matches(host, root, include_subdomains) -> ndarray
 cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # range requests, cached
 fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parquet, resumable, pruned
 load_benign_pool(cfg) -> DataFrame;  benign_provenance(pool, cfg) -> dict   # source switch; final|provisional
@@ -659,7 +667,8 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          max_blocks_per_domain: 2,   # seeded random subset when a domain spans more index blocks
          prune_unfound: true,        # after the first crawl, query only domains found earlier
          source: feasibility,        # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
-         planned_crawls: 9}          # fetched first, evenly spaced, coarse to fine; then the rest
+         planned_crawls: 9,          # fetched first, evenly spaced, coarse to fine; then the rest
+         include_subdomains: true}   # look up each panel domain's host and all its subdomains
 phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhish harmonisation
            cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
 replication: {min_urls_per_week: 300, train_weeks: 8,
@@ -685,7 +694,8 @@ model: {val_fraction: 0.2, fpr: 0.01, calibration: isotonic, prior_correction: t
         h1_last_weeks: 13,   # H1 "last quarter" = the final 13 study weeks
         logreg: {C: 1.0, max_iter: 2000, class_weight: balanced}, hgb: {max_iter: 300},
         prevalence: ["1:10", "1:100", "1:1000"], bootstrap_n: 500}
-audit: {features: [https, root_path, trailing_slash, has_query], auc_min: 0.50, auc_max: 0.70}
+audit: {features: [https, root_path, trailing_slash, has_query, has_subdomain], auc_min: 0.50,
+        auc_max: 0.70}
 patterns: {block_weeks: 4, min_class_support: 0.02, max_len: 4, strong_conf: 0.80, strong_g2: 50,
            token_min_count: 20}
 families: {k_grid: [5, 8, 10, 12, 15], link_threshold: 0.80, ari_bootstrap: 50, silhouette_sample: 5000}

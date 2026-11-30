@@ -372,3 +372,41 @@ def test_reuse_projection_stationary_and_chronological(tmp_path):
     assert demand / 3000 <= r["chronological"] <= demand / 1000
     one = benign.reuse_projection(pool({"A": "2024-10-09"}), cfg).set_index("background")["reuse"]
     assert one["chronological"] == round(demand / 1000, 2)  # all demand on the only crawl
+
+
+def test_host_range_includes_subdomains_but_not_lookalike_domains():
+    keys = np.array(
+        sorted(
+            [
+                "com,example)/a",
+                "com,example,blog)/x",
+                "com,example,docs,api)/y",
+                "com,example-shop)/z",
+                "com,examplez)/w",
+                "com,exampl)/v",
+            ]
+        ),
+        dtype=object,
+    )
+    lo, hi = benign.host_range("example.com", include_subdomains=True)
+    inside = [k for k in keys if lo <= k < hi]
+    assert inside == ["com,example)/a", "com,example,blog)/x", "com,example,docs,api)/y"]
+    lo, hi = benign.host_range("example.com", include_subdomains=False)
+    assert [k for k in keys if lo <= k < hi] == ["com,example)/a"]
+
+
+def test_host_matches():
+    host = pd.Series(["com,example", "com,example,blog", "com,example-shop", "com,examplez"])
+    root = pd.Series(["com,example"] * 4)
+    assert benign.host_matches(host, root, True).tolist() == [True, True, False, False]
+    assert benign.host_matches(host, root, False).tolist() == [True, False, False, False]
+
+
+def test_cc_urls_from_index_with_subdomains(cfg, fake_blocks):
+    cfg["benign"]["urls_per_domain"] = 20
+    cfg["benign"]["include_subdomains"] = True
+    out = benign.cc_urls_from_index("CC-TEST", pd.Series(["alpha.com"]), CLUSTER, cfg, seed=1)
+    assert "com,alpha,blog)/x" in set(out["surt"])  # subdomain page now collected
+    cfg["benign"]["include_subdomains"] = False
+    out = benign.cc_urls_from_index("CC-TEST", pd.Series(["alpha.com"]), CLUSTER, cfg, seed=1)
+    assert not out["surt"].str.contains("blog").any()

@@ -24,3 +24,10 @@ def test_audit_flags_a_pure_form_shortcut_and_not_balanced_form():
     forms = ["http://x.com/", "https://y.com/a?b=1"] * 50
     balanced = pd.DataFrame({"url": forms, "label": [1, 1, 0, 0] * 25})
     assert abs(audit.shortcut_audit(balanced, balanced, cfg) - 0.5) < 0.05
+
+
+def test_has_subdomain_uses_registered_domain():
+    df = pd.DataFrame(
+        {"url": ["https://example.co.uk/a", "https://login.example.co.uk/a", "http://10.0.0.1/x"]}
+    )
+    assert audit.form_features(df)["has_subdomain"].tolist() == [0, 1, 0]

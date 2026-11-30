@@ -10,10 +10,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 from src.features import split_url
+from src.static_sets import registered_domains
 
 
 def form_features(df: pd.DataFrame) -> pd.DataFrame:
-    """https, root_path, trailing_slash, has_query (0/1) from the URL text."""
+    """https, root_path, trailing_slash, has_query, has_subdomain (0/1) from the URL text."""
     p = split_url(df["url"])
     return pd.DataFrame(
         {
@@ -21,6 +22,7 @@ def form_features(df: pd.DataFrame) -> pd.DataFrame:
             "root_path": p["path"].isin(["", "/"]) & p["query"].eq(""),
             "trailing_slash": p["path"].str.endswith("/"),
             "has_query": p["query"].ne(""),
+            "has_subdomain": p["host"].str.lower().ne(registered_domains(df["url"])),
         },
         index=df.index,
     ).astype(float)

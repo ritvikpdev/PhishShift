@@ -64,7 +64,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 275 passing (about 7 s), including a contract test that every function in design section 5
+Tests: 285 passing (about 7 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
@@ -97,6 +97,9 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
 - **Scope: URLs with a path or query only, both classes** (`scope.path_bearing_only`). Root-only URLs
   were 0.2% of benign but 43% of phishing (a collection artifact); with them the shortcut audit
   failed (0.795), without them it passes (0.642). Bare-domain phishing is out of scope.
+- **Subdomains:** the Common Crawl lookup first matched exact hosts only, so benign URLs almost never
+  had a subdomain (0.1% vs 60.4% of phishing). Lookups now cover each domain's subdomains too
+  (`benign.include_subdomains`, about 10% more requests); the audit checks `has_subdomain`.
 - Skeleton scaled down: step 1 benign sample (200 domains), 11 phishing a week at 1:100, layout
   4 train / 4 reference / 8 monitored weeks.
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes

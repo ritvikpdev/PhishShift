@@ -162,30 +162,53 @@ def load_cluster_idx(crawl: str, cfg: dict) -> pd.DataFrame:
     return df
 
 
-def blocks_for_prefix(surts: np.ndarray, prefix: str) -> range:
-    """Indices of index blocks that can hold keys starting with `prefix` (sorted `surts`)."""
-    end = prefix[:-1] + chr(ord(prefix[-1]) + 1)
-    first = int(np.searchsorted(surts, prefix, side="left"))
-    last = int(np.searchsorted(surts, end, side="left"))
+def blocks_for_range(surts: np.ndarray, lo: str, hi: str) -> range:
+    """Indices of index blocks that can hold keys in [lo, hi) (sorted `surts`)."""
+    first = int(np.searchsorted(surts, lo, side="left"))
+    last = int(np.searchsorted(surts, hi, side="left"))
     return range(max(first - 1, 0), max(last, first))
 
 
+def blocks_for_prefix(surts: np.ndarray, prefix: str) -> range:
+    """Indices of index blocks that can hold keys starting with `prefix` (sorted `surts`)."""
+    return blocks_for_range(surts, prefix, prefix[:-1] + chr(ord(prefix[-1]) + 1))
+
+
+def surt_root(domain: str) -> str:
+    """SURT host of a domain without the closing bracket, e.g. 'example.com' -> 'com,example'."""
+    return surt_prefix(domain)[:-2]
+
+
+def host_range(domain: str, include_subdomains: bool) -> tuple[str, str]:
+    """SURT key range for a domain's host, optionally with all its subdomains.
+
+    Keys of `com,example` sort as `com,example)/...` (the host) then `com,example,sub)/...`
+    (subdomains); ')' < ',' and nothing a hostname can hold sorts between them, while a different
+    domain such as `example-shop.com` (`com,example-shop)`) sorts at or after `com,example-`.
+    """
+    root = surt_root(domain)
+    return (root + ")", root + "-") if include_subdomains else (root + ")/", root + ")0")
+
+
 def plan_blocks(
-    domains: pd.Series, cluster_idx: pd.DataFrame, max_blocks: int, seed: int
+    domains: pd.Series,
+    cluster_idx: pd.DataFrame,
+    max_blocks: int,
+    seed: int,
+    include_subdomains: bool = False,
 ) -> pd.DataFrame:
-    """Blocks to fetch per domain: columns domain, prefix, block. Large domains get a seeded
-    random subset of `max_blocks` of their blocks, so their URLs are not just the alphabetically
-    first paths."""
+    """Blocks to fetch per domain: columns domain, root (SURT host), block. Large domains get a
+    seeded random subset of `max_blocks` of their blocks, so their URLs are not just the
+    alphabetically first paths (or, with subdomains, the first subdomains)."""
     surts = cluster_idx["surt"].to_numpy(dtype=object)
     rng = np.random.default_rng(seed)
     rows = []
-    for domain in domains:
-        prefix = surt_prefix(domain)
-        blocks = np.array(blocks_for_prefix(surts, prefix))
+    for domain in domains:  # loop over domains (one index lookup each)
+        blocks = np.array(blocks_for_range(surts, *host_range(domain, include_subdomains)))
         if len(blocks) > max_blocks:
             blocks = np.sort(rng.choice(blocks, size=max_blocks, replace=False))
-        rows.extend((domain, prefix, int(b)) for b in blocks)
-    return pd.DataFrame(rows, columns=["domain", "prefix", "block"])
+        rows.extend((domain, surt_root(domain), int(b)) for b in blocks)
+    return pd.DataFrame(rows, columns=["domain", "root", "block"])
 
 
 def _fetch_block(crawl: str, row: pd.Series, cfg: dict) -> pd.Series:
@@ -196,11 +219,20 @@ def _fetch_block(crawl: str, row: pd.Series, cfg: dict) -> pd.Series:
 
 
 def _split_cdx(lines: pd.Series) -> pd.DataFrame:
-    """CDX lines -> surt, timestamp, payload (JSON) and host_key (SURT host part + ')/')."""
+    """CDX lines -> surt, timestamp, payload (JSON), host (SURT host, e.g. 'com,example,blog')."""
     parts = lines.str.split(" ", n=2, expand=True).reindex(columns=[0, 1, 2])
     parts.columns = ["surt", "timestamp", "payload"]
-    parts["host_key"] = parts["surt"].str.split(")", n=1).str[0] + ")/"
+    parts["host"] = parts["surt"].str.split(")", n=1).str[0]
     return parts
+
+
+def host_matches(host: pd.Series, root: pd.Series, include_subdomains: bool) -> np.ndarray:
+    """Per row: the line's SURT host is the domain's host (or optionally one of its subdomains)."""
+    if not include_subdomains:
+        return (host == root).to_numpy()
+    a = (host + ",").to_numpy(dtype=str)
+    b = (root + ",").to_numpy(dtype=str)
+    return np.strings.startswith(a, b)
 
 
 def _select(cand: pd.DataFrame, cap: int, seed: int) -> pd.DataFrame:
@@ -221,7 +253,8 @@ def cc_urls_from_index(
     non_root, n_candidates (distinct HTML pages found before the cap).
     """
     b = cfg["benign"]
-    plan = plan_blocks(domains, cluster_idx, b["max_blocks_per_domain"], seed)
+    subs = b.get("include_subdomains", False)
+    plan = plan_blocks(domains, cluster_idx, b["max_blocks_per_domain"], seed, subs)
     ids = plan["block"].unique()
     blocks = cluster_idx.iloc[ids].assign(block=ids)
     fetched = [
@@ -232,7 +265,7 @@ def cc_urls_from_index(
         pd.concat(fetched, ignore_index=True) if fetched else _split_cdx(pd.Series([], dtype=str))
     )
     joined = plan.merge(lines, on="block")
-    joined = joined[joined["host_key"] == joined["prefix"]]
+    joined = joined[host_matches(joined["host"], joined["root"], subs)]
     log.info(
         "%s: %d domains, %d blocks, %d domain lines", crawl, len(domains), len(ids), len(joined)
     )
