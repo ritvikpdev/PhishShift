@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -54,6 +54,12 @@ reports/phishing_timelines.md: scripts/run_03_timelines.py config.yaml $(SRC) | 
 	$(PY) -m scripts.run_03_timelines
 
 timelines: reports/phishing_timelines.md  ## Step 3: OpenPhish + Phishing.Database timelines, campaigns
+
+# Step 4: benign pool summary, projected reuse, static-set label checks (no network)
+reports/benign_pool.md: scripts/run_04_benign.py config.yaml $(SRC) | $(VENV)/.installed
+	$(PY) -m scripts.run_04_benign
+
+benign: reports/benign_pool.md  ## Step 4: benign pool + reuse projection + HF/UCI label checks
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

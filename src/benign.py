@@ -18,6 +18,7 @@ from src import net
 from src.config import repo_path
 from src.datalog import log_file
 from src.log import get_logger
+from src.warehouse import week_blend
 
 log = get_logger("benign")
 CDX_COLUMNS = ["surt", "file", "offset", "length"]
@@ -382,3 +383,48 @@ def spread_order(n_crawls: int, n_planned: int) -> list[int]:
             order.append(mid)
             queue += [(lo, mid), (mid, hi)]
     return order + [i for i in range(n_crawls) if i not in set(order)]
+
+
+def reuse_projection(pool: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Projected benign reuse per mode and background from the eval-group URLs in `pool`.
+
+    Stationary: (reference + monitored weeks) x benign per week / all eval URLs. Chronological:
+    for each crawl, the blend-weighted benign demand of the weeks after the first training window /
+    that crawl's eval URLs; the worst crawl is reported. Values below 1 are shown as 1.
+    """
+    lay = cfg["layout"]
+    ev = pool[pool["benign_group"] == "eval"]
+    per_crawl = ev.groupby("crawl_id").size()
+    weeks = week_blend(cfg, pool[["crawl_id", "crawl_midpoint"]].drop_duplicates())
+    weeks = weeks.iloc[lay["train_weeks"] :]
+    rows = []
+    for mode, m in cfg["modes"].items():
+        for background in ("stationary", "chronological"):
+            key = (
+                "chronological_phish_per_week"
+                if background == "chronological"
+                else "phish_per_week"
+            )
+            phish = m.get(key, m["phish_per_week"])
+            bpw = phish * m["benign_ratio"]
+            if background == "stationary":
+                reuse = (lay["ref_weeks"] + lay["monitor_weeks"]) * bpw / max(len(ev), 1)
+            else:
+                w = weeks["blend_weight_a"]
+                demand = (
+                    (w * bpw)
+                    .groupby(weeks["crawl_a"])
+                    .sum()
+                    .add(((1 - w) * bpw).groupby(weeks["crawl_b"]).sum(), fill_value=0)
+                )
+                reuse = float((demand / per_crawl.reindex(demand.index)).max())
+            rows.append(
+                {
+                    "mode": mode,
+                    "background": background,
+                    "phish_per_week": phish,
+                    "benign_per_week": bpw,
+                    "reuse": round(max(1.0, reuse), 2),
+                }
+            )
+    return pd.DataFrame(rows)

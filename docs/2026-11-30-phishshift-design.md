@@ -9,7 +9,7 @@ the earlier draft and why.
 - [x] 1 Acquire and verify sources
 - [x] 2 Walking skeleton: 16 weeks end to end
 - [x] 3 Full phishing timelines and campaigns
-- [ ] 4 Full benign domain panel and static-set label checks
+- [x] 4 Full benign domain panel and static-set label checks
 - [ ] 5 Warehouse, both backgrounds and modes, shortcut audit
 - [ ] 6 Features, models, calibration, decay curve (H1)
 - [ ] 7 Rules and attack families
@@ -64,6 +64,16 @@ the earlier draft and why.
   the sprint scope). Phishing.Database: link-file contents backfilled (sparse paths only, 110 MB);
   1,651,514 URLs; 42 usable weeks; 4 backlog-dump weeks excluded. Open: Phishing.Database campaigns
   are built with the replication (step 14).
+- 2026-11-30 step 4: `make benign` (12 s; `reports/benign_pool.md`). Pool tables per crawl, bucket and
+  group, and projected reuse per mode and background, from `benign.source` with provenance: currently
+  provisional (step 1 sample, reuse far above the cap); the script stops if a final pool exceeds
+  `max_reuse`. Static sets: label meaning decided by overlap with known OpenPhish phishing domains
+  (shared-hosting platforms excluded), because Tranco popularity alone pointed the wrong way for UCI
+  (its phishing sits on popular platforms). HuggingFace: 1 = phishing (9.8% vs 0.5% on known phishing
+  domains); its URLs have no scheme, so http:// is added and `is_https` is meaningless there. UCI:
+  0 = phishing (25.1% vs 0.1%), matching the UCI page's current text (its edit history says the
+  opposite). Both stored as 1 = phishing in data/interim/static/. Open: rerun when the planned crawls
+  are in (`benign.source: panel`).
 
 ---
 
@@ -504,8 +514,12 @@ cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # ra
 fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parquet, resumable, pruned
 load_benign_pool(cfg) -> DataFrame;  benign_provenance(pool, cfg) -> dict   # source switch; final|provisional
 spread_order(n_crawls, n_planned) -> list[int]   # evenly spaced crawls, coarse to fine, then the rest
+reuse_projection(pool, cfg) -> DataFrame         # projected benign reuse per mode and background
+# src/static_sets.py (HuggingFace, UCI; sensitivity only)
+load_static_set(name, cfg) -> DataFrame;  label_check(df, tranco, top, known_phish, platforms) -> DataFrame
+phishing_value(check) -> object;  normalise(df, phish_value) -> DataFrame;  save_static_set(name, df, cfg)
 # src/warehouse.py
-create_schema(con);  load_star_schema(con, phish, benign, cfg)
+create_schema(con);  load_star_schema(con, phish, benign, cfg);  week_blend(cfg, crawls) -> DataFrame
 # src/streams.py
 build_stream(con, week_key, mode, cfg, seed, view="monitored", phish_source="OpenPhish",
              benign_source="CommonCrawl") -> DataFrame                      # view: monitored | training
@@ -608,7 +622,8 @@ phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhis
            cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
 replication: {min_urls_per_week: 300, train_weeks: 8,
               max_week_factor: 10}   # weeks above 10x the median are backlog dumps: unusable
-verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
+verify: {feasibility_domains: 200, feasibility_crawls: 2,   # step 1: the first two crawls of the window
+         label_check_top: 1000}   # static-set label check: share of URLs on Tranco's top 1,000
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
                docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]
 network: {rate_per_sec: 1.0, max_retries: 8, backoff_base_sec: 2.0, timeout_sec: 60,

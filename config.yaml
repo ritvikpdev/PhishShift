@@ -31,7 +31,8 @@ phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhis
            cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
 replication: {min_urls_per_week: 300, train_weeks: 8,
               max_week_factor: 10}   # weeks above 10x the median are backlog dumps: unusable
-verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window
+verify: {feasibility_domains: 200, feasibility_crawls: 2,   # step 1: the first two crawls of the window
+         label_check_top: 1000}   # static-set label check: share of URLs on Tranco's top 1,000
 shared_hosts: [github.io, sites.google.com, weebly.com, blogspot.com, web.app, firebaseapp.com,
                docs.google.com, dropbox.com, wixsite.com, netlify.app, vercel.app, pages.dev]
 network: {rate_per_sec: 1.0, max_retries: 8, backoff_base_sec: 2.0, timeout_sec: 60,

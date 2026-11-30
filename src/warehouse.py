@@ -57,7 +57,7 @@ def _components(urls: pd.Series) -> pd.DataFrame:
     return pd.DataFrame(list(urls.map(componentize)), index=urls.index)
 
 
-def _dim_week(cfg: dict, crawls: pd.DataFrame) -> pd.DataFrame:
+def week_blend(cfg: dict, crawls: pd.DataFrame) -> pd.DataFrame:
     """All study weeks with the two crawls nearest each week's midpoint and the blend weight."""
     start = pd.Timestamp(cfg["study"]["start"])
     end = pd.Timestamp(cfg["study"]["end"])
@@ -221,7 +221,7 @@ def load_star_schema(con, phish: pd.DataFrame, benign: pd.DataFrame, cfg: dict) 
     )
     fact.insert(0, "obs_id", np.arange(len(fact), dtype="int64"))
     crawls = b[["crawl_id", "crawl_midpoint"]].drop_duplicates()
-    weeks = _dim_week(cfg, crawls)
+    weeks = week_blend(cfg, crawls)
 
     for table, df in (
         ("dim_source", src),

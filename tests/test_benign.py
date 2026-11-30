@@ -341,3 +341,34 @@ def test_spread_order_covers_window_coarse_to_fine():
     assert order[:9] == [0, 25, 12, 6, 19, 3, 9, 16, 22]
     assert sorted(order) == list(range(26))  # every crawl eventually
     assert benign.spread_order(3, 9)[:3] == [0, 2, 1]
+
+
+def test_reuse_projection_stationary_and_chronological(tmp_path):
+    from tests.synth import small_cfg
+
+    cfg = small_cfg(tmp_path)
+    cfg["layout"] = {"train_weeks": 8, "ref_weeks": 12, "monitor_weeks": 26}
+    cfg["modes"] = {
+        "realistic": {"phish_per_week": 10, "benign_ratio": 10, "chronological_phish_per_week": 5}
+    }
+
+    def pool(mids):
+        return pd.DataFrame(
+            {
+                "crawl_id": [c for c in mids for _ in range(1000)],
+                "crawl_midpoint": [
+                    pd.Timestamp(mids[c], tz="UTC") for c in mids for _ in range(1000)
+                ],
+                "benign_group": "eval",
+            }
+        )
+
+    three = benign.reuse_projection(
+        pool({"A": "2024-10-09", "B": "2025-10-09", "C": "2026-10-09"}), cfg
+    )
+    r = three.set_index("background")["reuse"]
+    assert r["stationary"] == round((12 + 26) * 100 / 3000, 2)  # 1.27
+    demand = (107 - 8) * 50  # weeks after the first training window x benign per week
+    assert demand / 3000 <= r["chronological"] <= demand / 1000
+    one = benign.reuse_projection(pool({"A": "2024-10-09"}), cfg).set_index("background")["reuse"]
+    assert one["chronological"] == round(demand / 1000, 2)  # all demand on the only crawl
