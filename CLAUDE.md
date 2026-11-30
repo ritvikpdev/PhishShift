@@ -71,6 +71,9 @@ Always report LF results on their own before any result that uses canary labels.
 - Every tunable number lives in `config.yaml`. No magic numbers.
 - Every random function takes an explicit `seed`.
 - Pipeline logic in `src/` (tested). `scripts/` write outputs. Notebooks only read outputs and plot.
+- Every result records its benign provenance (`benign.benign_provenance`). Results are
+  `provisional` until the benign source is the complete panel; never present provisional numbers
+  as findings, and label them provisional wherever they are shown.
 
 ## Performance rules
 

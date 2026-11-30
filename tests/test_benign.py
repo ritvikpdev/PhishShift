@@ -267,3 +267,67 @@ def test_fetch_pool_without_pruning_queries_everything(cfg, monkeypatch, tmp_pat
     panel = pd.DataFrame({"domain": ["a.com", "b.com"]})
     benign.fetch_pool(["C1", "C2"], panel, cfg, seed=0, out_dir=tmp_path / "p")
     assert seen == [2, 2]
+
+
+def _source_fixture(cfg, monkeypatch, tmp_path):
+    collinfo = [
+        {"id": f"C{i}", "from": f"2024-1{i}-01T00:00:00", "to": f"2024-1{i}-11T00:00:00"}
+        for i in range(3)
+    ]
+    monkeypatch.setattr(benign, "load_collinfo", lambda cfg: collinfo)
+    tranco = pd.DataFrame({"rank": range(1, 41), "domain": [f"d{i}.com" for i in range(40)]})
+    monkeypatch.setattr(benign, "tranco_for_date", lambda d, cfg: tranco)
+    cfg["study"] = {"start": date(2024, 10, 1), "end": date(2024, 12, 31)}
+    cfg["verify"] = {"feasibility_domains": 8, "feasibility_crawls": 2}
+    cfg["benign"].update(
+        panel_tranco_date=date(2024, 10, 1), rank_buckets=[20, 40], train_domain_share=0.25
+    )
+    panel = benign.sample_panel(tranco, 8, [20, 40], cfg["seed"])
+    feas = tmp_path / "interim" / "feasibility"
+    feas.mkdir(parents=True)
+    for crawl in ("C0", "C1"):
+        pd.DataFrame(
+            {
+                "crawl_id": crawl,
+                "domain": panel["domain"],
+                "url": "https://" + panel["domain"] + f"/{crawl}",
+            }
+        ).to_parquet(feas / f"{crawl}.parquet")
+    return panel
+
+
+def test_load_benign_pool_feasibility_is_provisional(cfg, monkeypatch, tmp_path):
+    _source_fixture(cfg, monkeypatch, tmp_path)
+    cfg["benign"]["source"] = "feasibility"
+    pool = benign.load_benign_pool(cfg)
+    assert list(pool.columns) == benign.BENIGN_COLUMNS
+    assert set(pool["crawl_id"]) == {"C0", "C1"} and len(pool) == 16
+    assert set(pool["benign_group"]) == {"train", "eval"}
+    prov = benign.benign_provenance(pool, cfg)
+    assert (
+        prov["status"] == "provisional" and prov["n_crawls"] == 2 and prov["n_crawls_window"] == 3
+    )
+
+
+def test_load_benign_pool_panel_final_only_when_every_crawl_present(cfg, monkeypatch, tmp_path):
+    panel = _source_fixture(cfg, monkeypatch, tmp_path)
+    cfg["benign"]["source"] = "panel"
+    folder = tmp_path / "interim" / "benign" / "urls"
+    folder.mkdir(parents=True)
+    panel.assign(benign_group="eval").to_parquet(tmp_path / "interim" / "benign" / "panel.parquet")
+    for crawl in ("C0", "C1"):
+        pd.DataFrame(
+            {"crawl_id": crawl, "domain": panel["domain"], "url": "u" + panel["domain"]}
+        ).to_parquet(folder / f"{crawl}.parquet")
+    assert benign.benign_provenance(benign.load_benign_pool(cfg), cfg)["status"] == "provisional"
+    pd.DataFrame(
+        {"crawl_id": "C2", "domain": panel["domain"], "url": "v" + panel["domain"]}
+    ).to_parquet(folder / "C2.parquet")
+    assert benign.benign_provenance(benign.load_benign_pool(cfg), cfg)["status"] == "final"
+
+
+def test_unknown_source_raises(cfg, monkeypatch, tmp_path):
+    _source_fixture(cfg, monkeypatch, tmp_path)
+    cfg["benign"]["source"] = "synthetic"
+    with pytest.raises(ValueError, match="benign.source"):
+        benign.load_benign_pool(cfg)

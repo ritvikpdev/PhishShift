@@ -297,3 +297,68 @@ def fetch_pool(
         rows.append(row)
         log.info("%s (%d/%d): %s", crawl, i + 1, len(crawl_ids), row)
     return pd.DataFrame(rows)
+
+
+BENIGN_COLUMNS = ["url", "domain", "crawl_id", "crawl_midpoint", "benign_group", "bucket"]
+
+
+def load_benign_pool(cfg: dict) -> pd.DataFrame:
+    """Benign rows for the configured `benign.source` (one fixed panel per source).
+
+    "feasibility": the step 1 sample (`verify.feasibility_domains` x the first
+    `verify.feasibility_crawls` crawls). "panel": every crawl `fetch_pool` has finished (a crawl's
+    parquet appears only when complete). Columns: `BENIGN_COLUMNS`.
+    """
+    b, interim = cfg["benign"], repo_path(cfg["paths"]["interim"])
+    crawls = crawls_in_window(load_collinfo(cfg), cfg["study"]["start"], cfg["study"]["end"])
+    if b["source"] == "feasibility":
+        tranco = tranco_for_date(b["panel_tranco_date"], cfg)
+        v = cfg["verify"]
+        panel = sample_panel(tranco, v["feasibility_domains"], b["rank_buckets"], cfg["seed"])
+        panel["benign_group"] = assign_groups(panel, b["train_domain_share"], cfg["seed"])
+        folder, wanted = interim / "feasibility", crawls.head(v["feasibility_crawls"])
+    elif b["source"] == "panel":
+        panel = pd.read_parquet(interim / "benign" / "panel.parquet")
+        folder, wanted = interim / "benign" / "urls", crawls
+    else:
+        raise ValueError(f"benign.source must be 'feasibility' or 'panel', got {b['source']!r}")
+    present = wanted[[(folder / f"{c}.parquet").exists() for c in wanted["crawl_id"]]]
+    if present.empty:
+        raise FileNotFoundError(f"no finished crawl files in {folder}")
+    urls = pd.concat([pd.read_parquet(folder / f"{c}.parquet") for c in present["crawl_id"]])
+    out = urls.merge(panel[["domain", "bucket", "benign_group"]], on="domain", how="inner").merge(
+        present[["crawl_id", "midpoint"]].rename(columns={"midpoint": "crawl_midpoint"}),
+        on="crawl_id",
+    )
+    log.info(
+        "benign source %s: %d URLs, %d domains, %d of %d crawls",
+        b["source"],
+        len(out),
+        out["domain"].nunique(),
+        len(present),
+        len(crawls),
+    )
+    return out[BENIGN_COLUMNS].reset_index(drop=True)
+
+
+def benign_provenance(pool: pd.DataFrame, cfg: dict) -> dict:
+    """What a result's benign side rests on. `status` is "final" only when `source` is the full
+    panel and every crawl of the window is present; otherwise "provisional"."""
+    n_window = len(crawls_in_window(load_collinfo(cfg), cfg["study"]["start"], cfg["study"]["end"]))
+    crawls = sorted(pool["crawl_id"].unique())
+    complete = cfg["benign"]["source"] == "panel" and len(crawls) == n_window
+    return {
+        "source": cfg["benign"]["source"],
+        "status": "final" if complete else "provisional",
+        "crawls": crawls,
+        "n_crawls": len(crawls),
+        "n_crawls_window": n_window,
+        "midpoint_span": [
+            str(pool["crawl_midpoint"].min().date()),
+            str(pool["crawl_midpoint"].max().date()),
+        ],
+        "urls": int(len(pool)),
+        "domains": int(pool["domain"].nunique()),
+        "eval_urls": int((pool["benign_group"] == "eval").sum()),
+        "train_urls": int((pool["benign_group"] == "train").sum()),
+    }

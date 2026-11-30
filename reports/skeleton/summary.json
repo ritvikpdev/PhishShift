@@ -1,4 +1,22 @@
 {
+  "benign_provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
   "weeks": [
     202442,
     202443,

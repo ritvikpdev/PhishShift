@@ -31,6 +31,10 @@ Python 3.15 and git. Everything runs through `make`:
   outside `network.allowed_hosts`, redirects included. Phishing data comes only from git history and
   archive files.
 - Wall time and peak memory per step go to `reports/runtime.csv`.
+- **Benign source switch:** `benign.source` in `config.yaml` picks the real Common Crawl URLs in use:
+  `feasibility` (step 1 sample, now) or `panel` (crawls the background fetch has finished). Every
+  result records its provenance and is **provisional** until the full panel (all 26 crawls) is in;
+  final numbers come from rerunning with `benign.source: panel`.
 
 ## Progress
 
@@ -55,7 +59,7 @@ Python 3.15 and git. Everything runs through `make`:
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 233 passing (about 5 s), including a contract test that every function in design section 5
+Tests: 238 passing (about 5 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)

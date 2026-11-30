@@ -162,6 +162,12 @@ window.
   50 and about 2,900 domains this needs about 50,000 index requests instead of 260,000, and keeps
   chronological reuse near 2 (step 1 feasibility). The fetch runs in the background
   (`make fetch-benign`) while steps 2 and 3 are built.
+- **Benign source switch (decided 2026-11-30):** while the full panel downloads, steps are built on
+  the real Common Crawl URLs already held (`benign.source: feasibility`, later `panel` with the crawls
+  finished so far). Every result records its benign provenance (`benign.benign_provenance`): it is
+  `final` only when the source is the full panel with every crawl of the window, otherwise
+  `provisional`. Final numbers come from rerunning on the complete panel; provisional numbers are
+  never reported as findings.
 - Each benign URL is assigned to its earliest crawl only. Drop benign domains whose identity ever appears
   as a phishing identity (shared-hosting platforms are keyed by full host).
 
@@ -478,6 +484,7 @@ load_cluster_idx(crawl, cfg) -> DataFrame;  surt_prefix(domain) -> str
 blocks_for_prefix(surts, prefix) -> range;  plan_blocks(domains, cluster_idx, max_blocks, seed) -> DataFrame
 cc_urls_from_index(crawl, domains, cluster_idx, cfg, seed) -> DataFrame     # range requests, cached
 fetch_pool(crawl_ids, panel, cfg, seed, out_dir) -> DataFrame   # per-crawl parquet, resumable, pruned
+load_benign_pool(cfg) -> DataFrame;  benign_provenance(pool, cfg) -> dict   # source switch; final|provisional
 # src/warehouse.py
 create_schema(con);  load_star_schema(con, phish, benign, cfg)
 # src/streams.py
@@ -574,7 +581,8 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          rank_buckets: [1000, 10000, 100000, 1000000], train_domain_share: 0.3,
          blend: two_nearest_crawls, max_reuse: 3.0,
          max_blocks_per_domain: 2,   # seeded random subset when a domain spans more index blocks
-         prune_unfound: true}        # after the first crawl, query only domains found earlier
+         prune_unfound: true,        # after the first crawl, query only domains found earlier
+         source: feasibility}        # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
 phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60}   # OpenPhish harmonisation
 replication: {min_urls_per_week: 300, train_weeks: 8}
 verify: {feasibility_domains: 200, feasibility_crawls: 2}   # step 1: the first two crawls of the window

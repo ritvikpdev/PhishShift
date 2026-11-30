@@ -1,3 +1,5 @@
+Benign data: **provisional** (source `feasibility`, 2 of 26 crawls). Provisional numbers are not findings.
+
 | week_key | n_phish | n_benign | recall_fixed | fpr_fixed | recall_at_1fpr | s1 | b1 | b2 | z_s1 | cusum_s1 | alarm_s1 | z_b1 | cusum_b1 | alarm_b1 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 202450 | 11 | 1100 | 0.7273 | 0.0655 | 0.3636 | 0.0683 | 0.4761 | 0.0027 | -2.2342 | 0.0000 | False | 1.0456 | 0.5456 | False |

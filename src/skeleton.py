@@ -106,12 +106,18 @@ def _mean_recall(model: models.TrainedModel, rows: pd.DataFrame) -> float:
 
 
 def run_skeleton(
-    cfg: dict, feed_repo: str | Path, benign: pd.DataFrame, out_dir: str | Path
+    cfg: dict,
+    feed_repo: str | Path,
+    benign: pd.DataFrame,
+    out_dir: str | Path,
+    provenance: dict | None = None,
 ) -> pd.DataFrame:
     """Run every stage once; write weekly_table.csv/.md, emerging_patterns.csv, summary.json.
 
-    `benign`: url, domain, crawl_id, crawl_midpoint, benign_group, bucket. Returns the weekly table.
+    `benign`: url, domain, crawl_id, crawl_midpoint, benign_group, bucket. `provenance` (from
+    `benign.benign_provenance`) is written into the outputs. Returns the weekly table.
     """
+    provenance = provenance or {"source": "unspecified", "status": "provisional"}
     cfg = skeleton_config(cfg)
     sk, seed = cfg["skeleton"], cfg["seed"]
     out_dir = Path(out_dir)
@@ -194,8 +200,18 @@ def run_skeleton(
 
     table.reset_index().to_csv(out_dir / "weekly_table.csv", index=False)
     shown = table.loc[mon_w].reset_index().drop(columns="phase")
-    (out_dir / "weekly_table.md").write_text(markdown_table(shown))
+    note = (
+        f"Benign data: **{provenance['status']}** (source `{provenance['source']}`"
+        + (
+            f", {provenance['n_crawls']} of {provenance['n_crawls_window']} crawls"
+            if "n_crawls" in provenance
+            else ""
+        )
+        + "). Provisional numbers are not findings.\n\n"
+    )
+    (out_dir / "weekly_table.md").write_text(note + markdown_table(shown))
     summary = {
+        "benign_provenance": provenance,
         "weeks": [int(w) for w in weeks],
         "phishing_urls": int(len(phish)),
         "benign_urls_loaded": int(

@@ -34,6 +34,9 @@ def test_skeleton_end_to_end_on_fixture(tmp_path):
     summary = json.loads((out / "summary.json").read_text())
     assert summary["budget_retrain"]["labels"] > 0 and len(summary["weeks"]) == 16
     md = (out / "weekly_table.md").read_text()
-    assert md.count("\n") == 2 + 8  # header, separator, 8 monitored weeks
+    assert md.startswith("Benign data: **provisional**")  # provenance travels with the numbers
+    table_lines = [line for line in md.splitlines() if line.startswith("|")]
+    assert len(table_lines) == 2 + 8  # header, separator, 8 monitored weeks
+    assert summary["benign_provenance"]["status"] == "provisional"
     assert "://" not in md and "://" not in (out / "emerging_patterns.csv").read_text()
     assert pd.read_csv(out / "weekly_table.csv")["week_key"].tolist()[0] == 202446
