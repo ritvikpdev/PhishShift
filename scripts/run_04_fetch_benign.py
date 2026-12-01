@@ -11,10 +11,11 @@ Only Common Crawl's index files and the Tranco list are downloaded; no website i
 
 import argparse
 import sys
+import time
 
 import pandas as pd
 
-from src import benign
+from src import benign, net
 from src.config import load_config, repo_path
 from src.log import get_logger
 from src.runtime import track
@@ -39,6 +40,27 @@ def panel_for(cfg: dict, out) -> pd.DataFrame:
         out.mkdir(parents=True, exist_ok=True)
         panel.to_parquet(path, index=False)
     return panel
+
+
+def fetch_with_restarts(crawl_ids: list[str], panel: pd.DataFrame, cfg: dict, urls_dir):
+    """`benign.fetch_pool`, restarted after a cool-down when a block keeps failing (Common
+    Crawl throttling): finished blocks come from the cache, so a restart loses nothing."""
+    b = cfg["benign"]
+    for attempt in range(b["fetch_restarts"] + 1):  # loop over restarts
+        try:
+            return benign.fetch_pool(crawl_ids, panel, cfg, seed=cfg["seed"], out_dir=urls_dir)
+        except net.FetchError as err:
+            if attempt == b["fetch_restarts"]:
+                raise
+            log.warning(
+                "restart %d/%d in %d s after: %s",
+                attempt + 1,
+                b["fetch_restarts"],
+                b["fetch_cooldown_sec"],
+                err,
+            )
+            time.sleep(b["fetch_cooldown_sec"])
+    raise AssertionError("unreachable")
 
 
 def status(cfg: dict, urls_dir) -> None:
@@ -94,7 +116,7 @@ def main() -> None:
                 crawls["crawl_id"].iloc[benign.spread_order(len(crawls), b["planned_crawls"])]
             )
         log.info("fetch order: %s", crawl_ids)
-        summary = benign.fetch_pool(crawl_ids, panel, cfg, seed=cfg["seed"], out_dir=urls_dir)
+        summary = fetch_with_restarts(crawl_ids, panel, cfg, urls_dir)
         summary.to_csv(
             out / f"fetch_summary{'_part' + str(args.part) if args.part else ''}.csv", index=False
         )

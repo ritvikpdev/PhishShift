@@ -426,3 +426,32 @@ def test_fetch_parts_cover_the_planned_crawls_once():
         assert benign.part_crawls(cfg, p) == [first, *parts[p]]
     with pytest.raises(ValueError):
         benign.part_crawls(cfg, 4)
+
+
+def test_fetch_restarts_after_cooldown_then_gives_up(monkeypatch):
+    import pandas as pd
+    import pytest
+
+    from scripts import run_04_fetch_benign as run04
+    from src import net
+
+    calls, sleeps = [], []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) < 3:
+            raise net.FetchError("503")
+        return pd.DataFrame({"urls": [1]})
+
+    monkeypatch.setattr(run04.benign, "fetch_pool", flaky)
+    monkeypatch.setattr(run04.time, "sleep", sleeps.append)
+    cfg = {"seed": 0, "benign": {"fetch_restarts": 5, "fetch_cooldown_sec": 300}}
+    out = run04.fetch_with_restarts(["c"], None, cfg, None)
+    assert len(out) == 1 and len(calls) == 3 and sleeps == [300, 300]
+    cfg["benign"]["fetch_restarts"] = 1
+    calls.clear()
+    monkeypatch.setattr(
+        run04.benign, "fetch_pool", lambda *a, **k: (_ for _ in ()).throw(net.FetchError("503"))
+    )
+    with pytest.raises(net.FetchError):
+        run04.fetch_with_restarts(["c"], None, cfg, None)

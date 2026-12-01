@@ -198,6 +198,11 @@ the earlier draft and why.
   benign URLs are root-only, outside the path-bearing scope. `evaluate.hypothesis_report` assembles
   H1 to H4 from the hypothesis files (steps 6 and 12 now write hypothesis_h1 and
   hypothesis_h4_themes). `--reuse-confirm` reruns replication and sensitivity only.
+- 2026-12-01 fetch fix: a block that fails after `max_retries` stopped the whole fetch (twice on
+  part 1). `run_04_fetch_benign` now pauses `benign.fetch_cooldown_sec` (300 s) and resumes from
+  the cache, up to `benign.fetch_restarts` (100) times. Part 1 also lost about 3 h to the laptop
+  sleeping with the lid closed; a helper's run had `backoff_base_sec` and `max_gap_sec` edited to
+  30 and 60 (about 10x slower); the helper guide now says to keep both and the lid open.
 - 2026-12-01 step 16: `make freeze` (0.5 s): three new figures (real-drift timeline with LF CUSUM
   and alarms, H2 delays for the core grid and confirm runs, retraining policies) next to the decay
   and power figures; `reports/figures/manifest.json` records each figure's sha256 and the sha256 of
@@ -819,7 +824,10 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          # so every part spans the window; fetched in the global coarse-to-fine order.
          fetch_parts: {1: [CC-MAIN-2024-42, CC-MAIN-2026-21, CC-MAIN-2025-30],
                        2: [CC-MAIN-2025-43, CC-MAIN-2025-05, CC-MAIN-2026-34],
-                       3: [CC-MAIN-2026-47, CC-MAIN-2025-18, CC-MAIN-2026-08]}}
+                       3: [CC-MAIN-2026-47, CC-MAIN-2025-18, CC-MAIN-2026-08]},
+         # a block that still fails after max_retries pauses the fetch for fetch_cooldown_sec, then
+         # it resumes from the cache, at most fetch_restarts times (unattended runs)
+         fetch_cooldown_sec: 300, fetch_restarts: 100}
 phishing: {snapshot_hours_utc: [0, 12], snapshot_tolerance_min: 60,   # OpenPhish harmonisation
            cap_window_days: 30}   # days at each end of the feed used to read the snapshot cap
 replication: {min_urls_per_week: 300, train_weeks: 8,

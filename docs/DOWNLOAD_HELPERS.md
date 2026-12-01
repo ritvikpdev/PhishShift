@@ -97,8 +97,22 @@ Windows (first set *Settings > System > Power* so the PC never sleeps while plug
 You will see a stream of messages. Lines such as `retry 1/8 ... (HTTP 503 ...)` are **normal**:
 Common Crawl is saying "slow down", and the program waits and tries again on its own.
 
-**If it stops** (you closed the laptop, the Wi-Fi dropped, the window closed): run the same command
-again. It continues where it stopped; nothing already downloaded is lost.
+**Keep the laptop open and plugged in.** A closed laptop goes to sleep and the download pauses.
+
+**Do not change `config.yaml`.** In particular, the line starting `network:` must say
+`backoff_base_sec: 2.0`, and the line below it `max_gap_sec: 5.0`. Larger values make it about
+ten times slower. If you see `host gap 60.00s` in the messages, these values were changed: stop
+with Ctrl+C, fix them, and run the same command again.
+
+If Common Crawl keeps refusing one piece, the program pauses for 5 minutes (`restart 1/100 in
+300 s`) and carries on by itself.
+
+**If it stops anyway** (the Wi-Fi dropped, the window closed): run the same command again. It
+continues where it stopped; nothing already downloaded is lost.
+
+To count pieces downloaded so far (it should grow by several hundred an hour):
+Mac/Linux: `find data/interim/http_cache -type f | wc -l`
+Windows: `(Get-ChildItem data\interim\http_cache -Recurse -File).Count`
 
 To see how far it is, run `make fetch-status` (Mac/Linux) or
 `.venv\Scripts\python -m scripts.run_04_fetch_benign --status` (Windows).
