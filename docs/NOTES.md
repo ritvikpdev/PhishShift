@@ -473,6 +473,13 @@ and freezes it.
 > **Terms.** *Manifest*: a list of files with their fingerprints. *Checksum (sha256)*: a fingerprint
 > that changes if even one byte of a file changes. *Demo bundle*: the small folder the app reads.
 
+*Review fixes (same day):* the demo now shows the filter's real false-alarm rate on unseen
+websites next to its recall (about 21%, not the 1% it was set for), hides false-alarm rates that
+rest on only a handful of normal links, puts each verdict's caveat on the overview card (for
+example, H1 holds in the main run but not on the second feed), explains the detector names, says in
+words why a planted-attack theme did or did not count, and, for each real alarm, lists the themes
+found that week, so the demo now also explains real alarms, not only planted ones.
+
 **Key note:** the demo never contains web addresses, only counts, rates and pattern words, so it is
 safe to share.
 

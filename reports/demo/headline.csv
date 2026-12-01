@@ -1,0 +1,6 @@
+key,claim,verdict,caveat
+H1,A model trained once loses recall,supported,main run 0.088 (CI 0.045 to 0.129); does not hold on Phishing.Database; does not hold with HuggingFace benign; skipped with UCI benign
+H2,LF alarms sooner than every baseline (headline),not supported,"faster than 4 of 6 baselines (not B3, S3); confirm runs: 0 of 3"
+H3,Canary labels add detection on slow drift,not supported,LF minus FUSED delay -0.87 weeks (CI -2.13 to 1.40)
+H4 themes,Themes recover the planted change,not supported,53% of runs; target 0.8; 90 runs
+H4 labels,Targeted labels beat random ones,too few runs to judge,recovery undefined in 660 of 735 runs; paired test on 3 pairs

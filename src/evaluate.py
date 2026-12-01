@@ -196,7 +196,10 @@ def hypothesis_report(results_dir) -> pd.DataFrame:
             r["ci_lo"],
             r["ci_hi"],
             f["h3_supported"],
-            f"checks {f['checks']}",
+            "checks: "
+            + "; ".join(
+                f"{k.replace('_', ' ')}: {'yes' if v else 'no'}" for k, v in f["checks"].items()
+            ),
             f,
         )
     if f := load("hypothesis_h4_themes"):
@@ -229,7 +232,7 @@ def hypothesis_report(results_dir) -> pd.DataFrame:
             None,
             None,
             f["h4_budget_supported"],
-            f"undefined runs {f['undefined']}",
+            f"recovery undefined in {sum(f['undefined'].values())} of {f['runs']} runs",
             f,
         )
     cols = ["hypothesis", "statistic", "value", "ci_lo", "ci_hi", "supported", "notes"]

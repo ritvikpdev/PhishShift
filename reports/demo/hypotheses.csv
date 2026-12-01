@@ -1,22 +1,22 @@
-hypothesis,statistic,value,ci_lo,ci_hi,supported,notes
-H1,validation recall minus last-13-week recall,0.08758114717652288,0.04489039665827857,0.12875291875662018,True,provisional; primary run realistic logreg
-H1 (replication),"same, Phishing.Database usable weeks",0.04890109890109884,-0.033512928981587115,0.12685853319317061,False,provisional; 41 usable weeks
-H1 (sensitivity: huggingface benign),"same, static-set benign",0.007163183637172055,-0.03401204852057404,0.04886112397172435,False,provisional
-H1 (sensitivity: uci benign),"same, static-set benign",,,,False,"provisional; skipped: 0 of 134,849 benign URLs are in scope (all root-only)"
-H2,baseline:b1 minus LF censored delay (weeks),2.0083333333333333,0.6886458333333334,3.2230208333333334,True,provisional; Holm p 0.012
-H2,baseline:b2 minus LF censored delay (weeks),2.595833333333333,1.4269791666666667,3.7030208333333325,True,provisional; Holm p 0.012
-H2,baseline:b3 minus LF censored delay (weeks),-0.6791666666666667,-1.5607291666666667,0.10239583333333305,False,provisional; Holm p 0.200
-H2,baseline:s1 minus LF censored delay (weeks),2.308333333333333,1.7017708333333332,2.9543749999999998,True,provisional; Holm p 0.012
-H2,baseline:s2 minus LF censored delay (weeks),2.4791666666666665,1.1478125,3.5791666666666666,True,provisional; Holm p 0.012
-H2,baseline:s3 minus LF censored delay (weeks),1.0416666666666667,-0.3458333333333333,2.2896875,False,provisional; Holm p 0.200
-H2 (all baselines),LF faster than every baseline,,,,False,provisional; 240 injected runs
-H2 (confirm: stationary dev logreg 5%),baseline:b3 minus LF censored delay (weeks),1.0,-0.03333333333333333,2.3666666666666667,False,provisional; 30 pairs
-H2 (confirm: stationary realistic hgb 10%),baseline:b3 minus LF censored delay (weeks),-1.4333333333333333,-2.8874999999999997,-0.2,False,provisional; 30 pairs
-H2 (confirm: chronological realistic logreg 10%),baseline:b3 minus LF censored delay (weeks),0.5666666666666667,-0.7,2.484166666666666,False,provisional; 30 pairs
-H3,LF minus FUSED censored delay on slow drift (weeks),-0.8666666666666667,-2.1333333333333333,1.4,False,"provisional; checks {'fused_faster_on_slow': False, 'fused_within_cap_on_check_seeds': False, 'fused_no_more_alarms_than_lf_on_benign_shift': True}"
-H4 (themes),share of step runs (rate >= 10%) whose family a theme recovers,0.5333333333333333,,,False,provisional; target 0.8; 90 runs
-H4 (budget),novelty minus random recall recovered,-0.5813069537119374,-0.8125544899738466,-0.11881188118811892,False,provisional; 3 pairs
-H4 (budget),novelty minus uncertainty recall recovered,1.2360843756563964,0.8712871287128714,1.4184829991281587,True,provisional; 3 pairs
-H4 (budget),pattern minus random recall recovered,-0.5904972362973013,-0.6926765475152585,-0.3861386138613868,False,provisional; 3 pairs
-H4 (budget),pattern minus uncertainty recall recovered,1.2268940930710321,0.6039603960396035,1.5383609415867465,True,provisional; 3 pairs
-"H4 (budget, overall)",novelty or pattern beats random and uncertainty,,,,False,"provisional; undefined runs {'chronological main': 205, 'stationary budget': 130, 'stationary delay': 125, 'stationary flip': 65, 'stationary main': 135}"
+Hypothesis,Measure,Result,Verdict,Note
+H1,validation recall minus last-13-week recall,0.088 (95% CI 0.045 to 0.129),supported,primary run realistic logreg
+H1 (replication),"same, Phishing.Database usable weeks",0.049 (95% CI -0.034 to 0.127),not supported,41 usable weeks
+H1 (sensitivity: huggingface benign),"same, static-set benign",0.007 (95% CI -0.034 to 0.049),not supported,
+H1 (sensitivity: uci benign),"same, static-set benign",-,skipped,"skipped: 0 of 134,849 benign URLs are in scope (all root-only)"
+H2,B1 minus LF censored delay (weeks),2.008 (95% CI 0.689 to 3.223),supported,Holm p 0.012
+H2,B2 minus LF censored delay (weeks),2.596 (95% CI 1.427 to 3.703),supported,Holm p 0.012
+H2,B3 minus LF censored delay (weeks),-0.679 (95% CI -1.561 to 0.102),not supported,Holm p 0.200
+H2,S1 minus LF censored delay (weeks),2.308 (95% CI 1.702 to 2.954),supported,Holm p 0.012
+H2,S2 minus LF censored delay (weeks),2.479 (95% CI 1.148 to 3.579),supported,Holm p 0.012
+H2,S3 minus LF censored delay (weeks),1.042 (95% CI -0.346 to 2.290),not supported,Holm p 0.200
+H2 (all baselines),LF faster than every baseline,-,not supported,240 injected runs
+H2 (confirm: stationary dev logreg 5%),B3 minus LF censored delay (weeks),1.000 (95% CI -0.033 to 2.367),not supported,30 pairs
+H2 (confirm: stationary realistic hgb 10%),B3 minus LF censored delay (weeks),-1.433 (95% CI -2.887 to -0.200),not supported,30 pairs
+H2 (confirm: chronological realistic logreg 10%),B3 minus LF censored delay (weeks),0.567 (95% CI -0.700 to 2.484),not supported,30 pairs
+H3,LF minus FUSED censored delay on slow drift (weeks),-0.867 (95% CI -2.133 to 1.400),not supported,checks: fused faster on slow: no; fused within cap on check seeds: no; fused no more alarms than lf on benign shift: yes
+H4 (themes),share of step runs (rate >= 10%) whose family a theme recovers,53%,not supported,target 0.8; 90 runs
+H4 (budget),novelty minus random recall recovered,-0.581 (95% CI -0.813 to -0.119),too few runs to judge (3 pairs),3 pairs
+H4 (budget),novelty minus uncertainty recall recovered,1.236 (95% CI 0.871 to 1.418),too few runs to judge (3 pairs),3 pairs
+H4 (budget),pattern minus random recall recovered,-0.590 (95% CI -0.693 to -0.386),too few runs to judge (3 pairs),3 pairs
+H4 (budget),pattern minus uncertainty recall recovered,1.227 (95% CI 0.604 to 1.538),too few runs to judge (3 pairs),3 pairs
+"H4 (budget, overall)",novelty or pattern beats random and uncertainty,-,not supported,recovery undefined in 660 of 735 runs

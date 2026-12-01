@@ -24,6 +24,16 @@ def _bundle(d):
         "lf_threshold": 1.5,
         "cap_per_26_weeks": 1,
         "ratio": "1:100",
+        "best_baseline_short": "B3",
+        "fpr_target": 0.01,
+        "fpr_median_unseen": 0.2,
+        "train_weeks": 8,
+        "ref_weeks": 12,
+        "first_cusum_week": "2025-01-06",
+        "lead_time": {
+            "LF": {"lag": 1, "rho": 0.1, "p": 0.5},
+            "B3": {"lag": 0, "rho": 0.4, "p": 0.02},
+        },
     }
     (d / "meta.json").write_text(json.dumps(meta))
     pd.DataFrame(
@@ -90,6 +100,23 @@ def _bundle(d):
     pd.DataFrame({"policy": ["static"], "recall_mean": [0.9], "benign_per_week": [1000]}).to_csv(
         d / "policies.csv", index=False
     )
+    pd.DataFrame(
+        {"key": ["H1"], "claim": ["decay"], "verdict": ["supported"], "caveat": ["main run"]}
+    ).to_csv(d / "headline.csv", index=False)
+    pd.DataFrame({"term": ["LF"], "meaning": ["label-free"]}).to_csv(
+        d / "glossary.csv", index=False
+    )
+    pd.DataFrame(
+        {
+            "alarm_week": [202503],
+            "theme_rank": [1],
+            "items": ["TLD=xyz"],
+            "n_urls": [40],
+            "share_of_slice": [0.2],
+            "phish_share": [0.9],
+            "missed_phish_share": [0.3],
+        }
+    ).to_csv(d / "real_alarm_themes.csv", index=False)
 
 
 def test_demo_app_runs_on_a_synthetic_bundle(tmp_path, monkeypatch):
@@ -101,6 +128,7 @@ def test_demo_app_runs_on_a_synthetic_bundle(tmp_path, monkeypatch):
     assert "Provisional" in at.warning[0].value
     at.radio[0].set_value("step").run()
     assert not at.exception
+    assert any("TLD=xyz" in str(df.value) for df in at.dataframe)  # real-alarm themes shown
 
 
 def test_demo_app_explains_a_missing_bundle(tmp_path, monkeypatch):

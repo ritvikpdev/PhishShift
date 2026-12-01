@@ -243,14 +243,33 @@ def demo_tables(cfg: dict, res, tl: pd.DataFrame, h2: pd.DataFrame) -> dict[str,
         ]
     ]
     hyp = pd.read_parquet(res / "hypothesis_report.parquet")
-    pol = json.loads((repo_path("reports") / "action.json").read_text())["policies"]
-    return {
-        "hypotheses": hyp,
+    pol = pd.DataFrame(json.loads((repo_path("reports") / "action.json").read_text())["policies"])
+    min_pairs = cfg["demo"]["min_pairs"]
+    tables = {
+        "headline": freeze.headline(hyp, min_pairs),
+        "hypotheses": freeze.readable_hypotheses(hyp, min_pairs),
+        "glossary": pd.DataFrame(list(freeze.GLOSSARY.items()), columns=["term", "meaning"]),
         "timeline": tl,
-        "h2": h2,
-        "power": power,
-        "themes": themes,
-        "policies": pd.DataFrame(pol),
+        "h2": h2.assign(versus=h2["versus"].map(freeze.plain)),
+        "power": power.assign(detector=power["detector"].map(freeze.plain)),
+        "themes": freeze.theme_outcomes(themes, cfg["explain"]["min_theme_precision"]),
+        "policies": freeze.reliable_rates(pol, 1 / cfg["model"]["fpr"]),
+    }
+    real = res / "real_alarm_themes.parquet"
+    if real.exists():
+        tables["real_alarm_themes"] = pd.read_parquet(real).drop(
+            columns="benign_status", errors="ignore"
+        )
+    return tables
+
+
+def lead_summary(res) -> dict:
+    """Best lag per detector of the real-drift lead-time test (step 9)."""
+    lead = pd.read_parquet(res / "lead_time.parquet").dropna(subset=["rho"])
+    best = lead.loc[lead.groupby("signal")["rho"].idxmax()]
+    return {
+        freeze.plain(r.signal): {"lag": int(r.lag), "rho": float(r.rho), "p": float(r.p_perm)}
+        for r in best.itertuples()
     }
 
 
@@ -298,7 +317,12 @@ def main() -> None:
         for name, df in tables.items():
             p = demo / f"{name}.csv"
             df.to_csv(p, index=False)
-            bundle[p] = [res / "hypothesis_report.parquet"] if name == "hypotheses" else []
+            src = {
+                "hypotheses": "hypothesis_report",
+                "headline": "hypothesis_report",
+                "real_alarm_themes": "real_alarm_themes",
+            }.get(name)
+            bundle[p] = [res / f"{src}.parquet"] if src else []
         for f in outputs:
             shutil.copy2(f, demo / "figures" / f.name)
             bundle[demo / "figures" / f.name] = [f]
@@ -309,6 +333,13 @@ def main() -> None:
             "lf_threshold": float(tl["lf_threshold"].iloc[0]),
             "cap_per_26_weeks": cfg["detect"]["max_false_alarms_per_26w"],
             "ratio": f"1:{cfg['modes'][MODE]['benign_ratio']}",
+            "best_baseline_short": freeze.plain(best),
+            "fpr_target": cfg["model"]["fpr"],
+            "fpr_median_unseen": float(tl["fpr_fixed"].median()),
+            "train_weeks": cfg["layout"]["train_weeks"],
+            "ref_weeks": cfg["layout"]["ref_weeks"],
+            "first_cusum_week": str(tl.loc[tl["lf_cusum"].first_valid_index(), "week_start"]),
+            "lead_time": lead_summary(res),
         }
         (demo / "meta.json").write_text(json.dumps(meta, indent=2, default=str) + "\n")
         bundle[demo / "meta.json"] = []

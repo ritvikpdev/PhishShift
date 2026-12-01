@@ -213,6 +213,17 @@ the earlier draft and why.
   reads only that folder (or `PHISHSHIFT_DEMO_DIR`); five tabs; tested with Streamlit's AppTest on
   a synthetic bundle. Added streamlit 1.67.0. Palette: the reference categorical order (LF blue,
   best baseline orange, other baselines gray, fixed per entity).
+- 2026-12-01 demo review (user-approved fixes): the timeline tab shows the weekly FPR on unseen
+  domains next to recall (median 21% vs the 1% target); policy FPRs resting on fewer than 1 / fpr
+  (100) unseen benign rows a week are blanked (`freeze.reliable_rates`) and the tab says the
+  comparison waits for the panel; overview cards carry their caveats (`freeze.headline`: H1 not
+  replicated; H2 lost to B3 and S3; H4 labels "too few runs to judge" below `demo.min_pairs`, 10);
+  plain hypothesis table and glossary (`freeze.readable_hypotheses`, `GLOSSARY`); planted-attack
+  themes get an outcome in words (`freeze.theme_outcomes`); the timeline explains its first 20
+  weeks and that LF's alarms do not track the recall drop (step 9 lead time). Step 13 now saves the
+  themes at each real LF alarm (`real_alarm_themes.parquet`: items, size, share, and from labels
+  the phishing and missed-phishing share; no URLs); the timeline tab shows them per alarm.
+  hypothesis_report notes for H3 and H4 are now readable sentences.
 
 ---
 
@@ -764,6 +775,9 @@ theme_recovered(themes, signature, injected_mask, min_precision) -> bool
 sha256(path) -> str;  git_commit(repo) -> str   # "-dirty" when tracked files changed
 manifest(outputs, root, prov, commit) -> dict   # outputs {path: [inputs]}; frozen only if final
 write_manifest(m, path);  check_manifest(path, root) -> DataFrame   # re-hash: ok per file
+readable_hypotheses(report, min_pairs) -> DataFrame;  headline(report, min_pairs) -> DataFrame
+theme_outcomes(themes, min_precision) -> DataFrame;  reliable_rates(policies, min_benign) -> DataFrame
+plain(text) -> str   # 'baseline:b3' -> 'B3'; GLOSSARY: detector and term definitions
 # src/policy.py
 select(candidates, strategy, budget, random_share, model, ref, themes, seed) -> Index
 simulate_labels(df, flip_rate, seed) -> DataFrame;  theme_match(tx, itemsets) -> ndarray
@@ -901,6 +915,7 @@ inject:
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
 compute: {n_jobs: -1, grid_jobs: 3}   # grid_jobs: families run in parallel (memory-bound)
+demo: {min_pairs: 10}   # a paired test on fewer pairs is shown as "too few runs to judge"
 skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
 # skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume
 ```

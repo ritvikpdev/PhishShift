@@ -1,0 +1,12 @@
+term,meaning
+LF,"Label-free detector: drift score on the risky and novel slices against the training weeks and the last 5 weeks, combined over 5 signals (S1 to S4, D1), with a CUSUM"
+LF+E1,"LF, plus an alarm when the estimated recall (E1) drops"
+FUSED,LF or the canary CUSUM (weekly labeled sample); each at half the false-alarm budget
+B1,"Baseline: share of scores between 0.3 and 0.7 (model uncertainty), whole stream"
+B2,"Baseline: change in the mean score since training, whole stream"
+B3,Baseline: mean PSI over the 10 most important engineered features (feature drift)
+S1,"Single signal: character 4-gram distribution shift (Jensen-Shannon), whole stream"
+S2,"Single signal: share of URLs no learned rule explains, whole stream"
+S3,"Single signal: mean novelty (distance to the training URLs' centroids), whole stream"
+Censored delay,Weeks from the attack's start to the first alarm; runs never caught count as the horizon plus one
+Recall,Share of phishing URLs the filter flags at its fixed threshold

@@ -1,91 +1,91 @@
-family_id,rate,seed,lf_alarm,alarm_week,themes,best_theme_items,best_theme_precision,recovered,signature
-1,0.1,0,False,,,,,False,
-1,0.2,0,False,,,,,False,
-1,0.4,0,True,26.0,7.0,HOST_TOK=dev & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,1.0,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form
-1,0.1,1,False,,,,,False,
-1,0.2,1,True,27.0,7.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,0.972972972972973,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form
-1,0.4,1,True,25.0,3.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,0.9583333333333334,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form
-1,0.1,2,False,,,,,False,
-1,0.2,2,False,,,,,False,
-1,0.4,2,True,25.0,3.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,1.0,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form
-2,0.1,0,False,,,,,False,
-2,0.2,0,False,,,,,False,
-2,0.4,0,True,25.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.8225806451612904,True,TLD=cfd & TLD=club & TLD=cyou
-2,0.1,1,False,,,,,False,
-2,0.2,1,False,,,,,False,
-2,0.4,1,True,26.0,2.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=0,0.9583333333333334,True,TLD=cfd & TLD=club & TLD=cyou
-2,0.1,2,False,,,,,False,
-2,0.2,2,True,27.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.9056603773584906,True,TLD=cfd & TLD=club & TLD=cyou
-2,0.4,2,True,26.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.9279279279279279,True,TLD=cfd & TLD=club & TLD=cyou
-3,0.1,0,True,25.0,0.0,,0.0,False,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.2,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.4,0,True,25.0,3.0,HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.1,1,True,26.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.2,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.4,1,True,25.0,2.0,ENTROPY=low & HOST_TOK=com & LEN=long & SUBDOMAINS=3+ & TLD=au,0.7843137254901961,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.1,2,True,28.0,3.0,ENTROPY=mid & HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.2,2,True,25.0,2.0,ENTROPY=low & HOST_TOK=com & SUBDOMAINS=3+ & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-3,0.4,2,True,25.0,5.0,HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2
-4,0.1,0,True,26.0,1.0,HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8333333333333334,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.2,0,True,26.0,3.0,ENTROPY=high & HOST_TOK=app & LEN=long & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.926829268292683,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.4,0,True,25.0,4.0,HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.95,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.1,1,False,,,,,False,
-4,0.2,1,True,25.0,2.0,ENTROPY=high & HOST_TOK=app & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8260869565217391,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.4,1,True,25.0,4.0,ENTROPY=low & HOST_TOK=app & TLD=app,0.9047619047619048,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.1,2,True,25.0,1.0,HOST_TOK=app & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8333333333333334,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.2,2,True,25.0,2.0,HOST_TOK=app & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.7843137254901961,True,TLD=app & HOST_TOK=app & SHARED_HOST
-4,0.4,2,True,25.0,2.0,ENTROPY=mid & HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8723404255319149,True,TLD=app & HOST_TOK=app & SHARED_HOST
-5,0.1,0,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.2,0,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.4,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=github & HOST_TOK=io & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=io,0.8181818181818182,True,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.1,1,False,,,,,False,
-5,0.2,1,False,,,,,False,
-5,0.4,1,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.1,2,True,28.0,2.0,ENTROPY=low & HOST_TOK=io & LEN=short & SUBDOMAINS=1 & TLD=io,0.8055555555555556,True,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.2,2,True,26.0,1.0,ENTROPY=low & HOST_TOK=github & HOST_TOK=io & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=io,0.7916666666666666,True,HOST_TOK=github & SHARED_HOST & TLD=io
-5,0.4,2,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io
-7,0.1,0,True,26.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.625,True,PATH_TOK=login & KW=login & TLD=net
-7,0.2,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.5555555555555556,True,PATH_TOK=login & KW=login & TLD=net
-7,0.4,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.625,True,PATH_TOK=login & KW=login & TLD=net
-7,0.1,1,True,26.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6557377049180327,True,PATH_TOK=login & KW=login & TLD=net
-7,0.2,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6557377049180327,True,PATH_TOK=login & KW=login & TLD=net
-7,0.4,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6611570247933884,True,PATH_TOK=login & KW=login & TLD=net
-7,0.1,2,True,25.0,0.0,,0.0,False,PATH_TOK=login & KW=login & TLD=net
-7,0.2,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.5882352941176471,True,PATH_TOK=login & KW=login & TLD=net
-7,0.4,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.7142857142857143,True,PATH_TOK=login & KW=login & TLD=net
-9,0.1,0,False,,,,,False,
-9,0.2,0,False,,,,,False,
-9,0.4,0,False,,,,,False,
-9,0.1,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures
-9,0.2,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures
-9,0.4,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures
-9,0.1,2,False,,,,,False,
-9,0.2,2,False,,,,,False,
-9,0.4,2,False,,,,,False,
-10,0.1,0,True,26.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,1.0,True,HOST_TOK=top & TLD=top & TLD=vip
-10,0.2,0,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip
-10,0.4,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.8260869565217391,True,HOST_TOK=top & TLD=top & TLD=vip
-10,0.1,1,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip
-10,0.2,1,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip
-10,0.4,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.7317073170731707,True,HOST_TOK=top & TLD=top & TLD=vip
-10,0.1,2,False,,,,,False,
-10,0.2,2,True,27.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.8073394495412844,True,HOST_TOK=top & TLD=top & TLD=vip
-10,0.4,2,True,25.0,2.0,ENTROPY=low & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.9354838709677419,True,HOST_TOK=top & TLD=top & TLD=vip
-11,0.1,0,True,27.0,1.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,1.0,False,TLD=ml & TLD=ge & TLD=py
-11,0.2,0,True,25.0,1.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9310344827586207,False,TLD=ml & TLD=ge & TLD=py
-11,0.4,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9574468085106383,False,TLD=ml & TLD=ge & TLD=py
-11,0.1,1,False,,,,,False,
-11,0.2,1,True,26.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.86,False,TLD=ml & TLD=ge & TLD=py
-11,0.4,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9074074074074074,False,TLD=ml & TLD=ge & TLD=py
-11,0.1,2,False,,,,,False,
-11,0.2,2,True,28.0,2.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1 & TLD=ml,1.0,True,TLD=ml & TLD=ge & TLD=py
-11,0.4,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9298245614035088,False,TLD=ml & TLD=ge & TLD=py
-12,0.1,0,True,27.0,1.0,ENTROPY=low & HOST_TOK=cc & LEN=short & SUBDOMAINS=1 & TLD=cc,0.7727272727272727,False,TLD=icu & TLD=top & HOST_TOK=top
-12,0.2,0,True,26.0,2.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8235294117647058,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.4,0,True,25.0,2.0,ENTROPY=low & HOST_TOK=cc & LEN=short & SUBDOMAINS=1 & TLD=cc,0.9130434782608695,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.1,1,True,29.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8431372549019608,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.2,1,True,26.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.7884615384615384,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.4,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.75,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.1,2,True,26.0,0.0,,0.0,False,TLD=icu & TLD=top & HOST_TOK=top
-12,0.2,2,True,26.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8148148148148148,True,TLD=icu & TLD=top & HOST_TOK=top
-12,0.4,2,True,25.0,2.0,HOST_TOK=top & SUBDOMAINS=1 & TLD=top,0.8333333333333334,True,TLD=icu & TLD=top & HOST_TOK=top
+family_id,rate,seed,lf_alarm,alarm_week,themes,best_theme_items,best_theme_precision,recovered,signature,outcome
+1,0.1,0,False,,,-,,False,,no LF alarm
+1,0.2,0,False,,,-,,False,,no LF alarm
+1,0.4,0,True,26.0,7.0,HOST_TOK=dev & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,1.0,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form,recovered
+1,0.1,1,False,,,-,,False,,no LF alarm
+1,0.2,1,True,27.0,7.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,0.972972972972973,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form,recovered
+1,0.4,1,True,25.0,3.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,0.9583333333333334,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form,recovered
+1,0.1,2,False,,,-,,False,,no LF alarm
+1,0.2,2,False,,,-,,False,,no LF alarm
+1,0.4,2,True,25.0,3.0,HOST_TOK=dev & LEN=mid & SHARED_HOST & SUBDOMAINS=1 & TLD=dev,1.0,True,TLD=dev & HOST_TOK=dev & PATH_TOK=form,recovered
+2,0.1,0,False,,,-,,False,,no LF alarm
+2,0.2,0,False,,,-,,False,,no LF alarm
+2,0.4,0,True,25.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.8225806451612904,True,TLD=cfd & TLD=club & TLD=cyou,recovered
+2,0.1,1,False,,,-,,False,,no LF alarm
+2,0.2,1,False,,,-,,False,,no LF alarm
+2,0.4,1,True,26.0,2.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=0,0.9583333333333334,True,TLD=cfd & TLD=club & TLD=cyou,recovered
+2,0.1,2,False,,,-,,False,,no LF alarm
+2,0.2,2,True,27.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.9056603773584906,True,TLD=cfd & TLD=club & TLD=cyou,recovered
+2,0.4,2,True,26.0,1.0,ENTROPY=low & LEN=short & PATH_TOK=com & SUBDOMAINS=1 & TLD=cfd,0.9279279279279279,True,TLD=cfd & TLD=club & TLD=cyou,recovered
+3,0.1,0,True,25.0,0.0,,0.0,False,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,"alarm, no significant theme"
+3,0.2,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.4,0,True,25.0,3.0,HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.1,1,True,26.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.2,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.4,1,True,25.0,2.0,ENTROPY=low & HOST_TOK=com & LEN=long & SUBDOMAINS=3+ & TLD=au,0.7843137254901961,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.1,2,True,28.0,3.0,ENTROPY=mid & HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.2,2,True,25.0,2.0,ENTROPY=low & HOST_TOK=com & SUBDOMAINS=3+ & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+3,0.4,2,True,25.0,5.0,HOST_TOK=com & LEN=mid & TLD=au,1.0,True,TLD=au & SUBDOMAINS=3+ & SUBDOMAINS=2,recovered
+4,0.1,0,True,26.0,1.0,HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8333333333333334,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.2,0,True,26.0,3.0,ENTROPY=high & HOST_TOK=app & LEN=long & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.926829268292683,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.4,0,True,25.0,4.0,HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.95,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.1,1,False,,,-,,False,,no LF alarm
+4,0.2,1,True,25.0,2.0,ENTROPY=high & HOST_TOK=app & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8260869565217391,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.4,1,True,25.0,4.0,ENTROPY=low & HOST_TOK=app & TLD=app,0.9047619047619048,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.1,2,True,25.0,1.0,HOST_TOK=app & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8333333333333334,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.2,2,True,25.0,2.0,HOST_TOK=app & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.7843137254901961,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+4,0.4,2,True,25.0,2.0,ENTROPY=mid & HOST_TOK=app & LEN=mid & PATH_TOK=html & SHARED_HOST & SUBDOMAINS=1 & TLD=app,0.8723404255319149,True,TLD=app & HOST_TOK=app & SHARED_HOST,recovered
+5,0.1,0,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io,"alarm, no significant theme"
+5,0.2,0,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io,"alarm, no significant theme"
+5,0.4,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=github & HOST_TOK=io & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=io,0.8181818181818182,True,HOST_TOK=github & SHARED_HOST & TLD=io,recovered
+5,0.1,1,False,,,-,,False,,no LF alarm
+5,0.2,1,False,,,-,,False,,no LF alarm
+5,0.4,1,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io,"alarm, no significant theme"
+5,0.1,2,True,28.0,2.0,ENTROPY=low & HOST_TOK=io & LEN=short & SUBDOMAINS=1 & TLD=io,0.8055555555555556,True,HOST_TOK=github & SHARED_HOST & TLD=io,recovered
+5,0.2,2,True,26.0,1.0,ENTROPY=low & HOST_TOK=github & HOST_TOK=io & LEN=short & SHARED_HOST & SUBDOMAINS=1 & TLD=io,0.7916666666666666,True,HOST_TOK=github & SHARED_HOST & TLD=io,recovered
+5,0.4,2,True,25.0,0.0,,0.0,False,HOST_TOK=github & SHARED_HOST & TLD=io,"alarm, no significant theme"
+7,0.1,0,True,26.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.625,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.2,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.5555555555555556,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.4,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.625,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.1,1,True,26.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6557377049180327,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.2,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6557377049180327,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.4,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.6611570247933884,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.1,2,True,25.0,0.0,,0.0,False,PATH_TOK=login & KW=login & TLD=net,"alarm, no significant theme"
+7,0.2,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.5882352941176471,True,PATH_TOK=login & KW=login & TLD=net,recovered
+7,0.4,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=net & KW=login & LEN=long & PATH_TOK=login & SUBDOMAINS=1 & TLD=net,0.7142857142857143,True,PATH_TOK=login & KW=login & TLD=net,recovered
+9,0.1,0,False,,,-,,False,,no LF alarm
+9,0.2,0,False,,,-,,False,,no LF alarm
+9,0.4,0,False,,,-,,False,,no LF alarm
+9,0.1,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures,"alarm, no significant theme"
+9,0.2,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures,"alarm, no significant theme"
+9,0.4,1,True,25.0,0.0,,0.0,False,TLD=sbs & TLD=qpon & TLD=pictures,"alarm, no significant theme"
+9,0.1,2,False,,,-,,False,,no LF alarm
+9,0.2,2,False,,,-,,False,,no LF alarm
+9,0.4,2,False,,,-,,False,,no LF alarm
+10,0.1,0,True,26.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,1.0,True,HOST_TOK=top & TLD=top & TLD=vip,recovered
+10,0.2,0,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip,"alarm, no significant theme"
+10,0.4,0,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.8260869565217391,True,HOST_TOK=top & TLD=top & TLD=vip,recovered
+10,0.1,1,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip,"alarm, no significant theme"
+10,0.2,1,True,25.0,0.0,,0.0,False,HOST_TOK=top & TLD=top & TLD=vip,"alarm, no significant theme"
+10,0.4,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.7317073170731707,True,HOST_TOK=top & TLD=top & TLD=vip,recovered
+10,0.1,2,False,,,-,,False,,no LF alarm
+10,0.2,2,True,27.0,1.0,ENTROPY=low & HOST_TOK=com & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.8073394495412844,True,HOST_TOK=top & TLD=top & TLD=vip,recovered
+10,0.4,2,True,25.0,2.0,ENTROPY=low & HOST_TOK=top & LEN=short & PATH_TOK=us & SUBDOMAINS=1 & TLD=top,0.9354838709677419,True,HOST_TOK=top & TLD=top & TLD=vip,recovered
+11,0.1,0,True,27.0,1.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,1.0,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+11,0.2,0,True,25.0,1.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9310344827586207,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+11,0.4,0,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9574468085106383,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+11,0.1,1,False,,,-,,False,,no LF alarm
+11,0.2,1,True,26.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.86,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+11,0.4,1,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9074074074074074,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+11,0.1,2,False,,,-,,False,,no LF alarm
+11,0.2,2,True,28.0,2.0,HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1 & TLD=ml,1.0,True,TLD=ml & TLD=ge & TLD=py,recovered
+11,0.4,2,True,25.0,1.0,ENTROPY=high & HOST_TOK=com & HOST_TOK=roblox & LEN=mid & SUBDOMAINS=1,0.9298245614035088,False,TLD=ml & TLD=ge & TLD=py,"precise theme, but none of the family's signature items"
+12,0.1,0,True,27.0,1.0,ENTROPY=low & HOST_TOK=cc & LEN=short & SUBDOMAINS=1 & TLD=cc,0.7727272727272727,False,TLD=icu & TLD=top & HOST_TOK=top,"precise theme, but none of the family's signature items"
+12,0.2,0,True,26.0,2.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8235294117647058,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.4,0,True,25.0,2.0,ENTROPY=low & HOST_TOK=cc & LEN=short & SUBDOMAINS=1 & TLD=cc,0.9130434782608695,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.1,1,True,29.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8431372549019608,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.2,1,True,26.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.7884615384615384,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.4,1,True,25.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.75,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.1,2,True,26.0,0.0,,0.0,False,TLD=icu & TLD=top & HOST_TOK=top,"alarm, no significant theme"
+12,0.2,2,True,26.0,1.0,ENTROPY=low & HOST_TOK=top & LEN=short & SUBDOMAINS=1 & TLD=top,0.8148148148148148,True,TLD=icu & TLD=top & HOST_TOK=top,recovered
+12,0.4,2,True,25.0,2.0,HOST_TOK=top & SUBDOMAINS=1 & TLD=top,0.8333333333333334,True,TLD=icu & TLD=top & HOST_TOK=top,recovered

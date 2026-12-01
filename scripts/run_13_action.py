@@ -208,11 +208,34 @@ def lf_alarm_weeks(cfg: dict) -> list[int]:
     return [int(w) for w in alarms.loc[alarms["LF"], "week_key"]]
 
 
-def chrono_alarm(setup, cache, world, pos, week_key, sets, cfg) -> list[dict]:
+def theme_records(now: pd.DataFrame, themes: pd.DataFrame, n_sig: int, week_key: int, t: float):
+    """Themes at a real alarm, items only (no URLs): size, share of the slice URLs, and from the
+    true labels (evaluation only) the phishing share and the missed-phishing share."""
+    y = now["label"].to_numpy()
+    missed = (y == 1) & (now["score"].to_numpy() <= t)
+    return [
+        {
+            "alarm_week": int(week_key),
+            "theme_rank": int(r.theme_id) + 1,
+            "items": " & ".join(r.items),
+            "n_urls": int(len(r.rows)),
+            "share_of_slice": float(r.share),
+            "phish_share": float(y[r.rows].mean()) if len(r.rows) else float("nan"),
+            "missed_phish_share": float(missed[r.rows].mean()) if len(r.rows) else float("nan"),
+            "significant_patterns": int(n_sig),
+            "slice_urls": int(len(now)),
+        }
+        for r in themes.itertuples()
+    ]
+
+
+def chrono_alarm(setup, cache, world, pos, week_key, sets, cfg) -> tuple[list[dict], list[dict]]:
+    """Budget runs at one real LF alarm; also the alarm's themes (items only)."""
     ctx = experiment.slice_context(setup, cfg)
-    _, themes, sig, _ = experiment.alarm_themes(
+    now, themes, sig, _ = experiment.alarm_themes(
         setup, cache, world.stream.drop(columns="t"), week_key, ctx, cfg
     )
+    found = theme_records(now, themes, len(sig), week_key, setup.model.threshold)
     t = pos[week_key]
     w = replace(world, theme_keys=theme_keys(window_rows(world, t, sets, cfg), sig, ctx["args"]))
     out = []
@@ -229,7 +252,7 @@ def chrono_alarm(setup, cache, world, pos, week_key, sets, cfg) -> list[dict]:
             .to_dict("records")
         )
     log.info("chronological alarm %s: %d themes", week_key, len(themes))
-    return out
+    return out, found
 
 
 def policies(world: policy.World, alarm_ts: list[int], cfg: dict) -> pd.DataFrame:
@@ -358,8 +381,14 @@ def main() -> None:
         setup, cache, world, pos = chrono_world(cfg, con)
         con.close()
         alarms = lf_alarm_weeks(cfg)
+        found = []
         for wk in alarms:  # loop over real LF alarms
-            recs.append(chrono_alarm(setup, cache, world, pos, wk, settings(cfg, False), cfg))
+            r, th = chrono_alarm(setup, cache, world, pos, wk, settings(cfg, False), cfg)
+            recs.append(r)
+            found += th
+        pd.DataFrame(found).assign(benign_status=prov["status"]).to_parquet(
+            res_dir / "real_alarm_themes.parquet", index=False
+        )  # items only, no URLs
         res = pd.DataFrame([r for rs in recs for r in rs]).assign(
             run_id="budget", mode=MODE, benign_status=prov["status"]
         )
