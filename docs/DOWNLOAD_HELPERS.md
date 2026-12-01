@@ -58,16 +58,24 @@ py -3.15 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-## Step 4: Put the starter file in place
+## Step 4: Put the two starter files in place
 
-From the shared folder, download **`CC-MAIN-2024-42.parquet`** (Ritvik uploads it once his first
-crawl is done, around 22:00 UTC on Nov 30). Put it inside the `PhishShift` folder at
-`data/interim/benign/urls/`. Create the folders first:
+From the shared folder, download these two files (Ritvik uploads them once his first crawl is done):
+
+| File | Size | Put it in (inside the `PhishShift` folder) |
+|---|---|---|
+| `CC-MAIN-2024-42.parquet` | about 7 MB | `data/interim/benign/urls/` |
+| `panel.parquet` | about 60 KB | `data/interim/benign/` |
+
+Create the folders first:
 
 Mac or Linux: `mkdir -p data/interim/benign/urls`
 Windows: `mkdir data\interim\benign\urls`
 
-Then move the downloaded file into that `urls` folder.
+Then move each file into its folder. The first file tells the program which websites to look up;
+the second is the list of websites, which lets the program check that you work from exactly the
+same list as Ritvik. Everything else (Common Crawl's index files, the Tranco list) the program
+downloads by itself.
 
 ## Step 5: Run your part
 
@@ -118,7 +126,8 @@ folder private.
 ## For Ritvik (part 1)
 
 1. This Mac runs part 1 (`make fetch-part PART=1`, already started).
-2. When `CC-MAIN-2024-42.parquet` appears (about 22:00 UTC), upload it to the shared folder and tell
+2. Upload `data/interim/benign/urls/CC-MAIN-2024-42.parquet` and `data/interim/benign/panel.parquet`
+   to the shared folder (crawl 1 finished at 22:50 UTC on Nov 30), push the `build` branch, and tell
    parts 2 and 3 to start.
 3. Copy every uploaded result file into `data/interim/benign/urls/` here; `make fetch-status` shows
    when all 9 are in. Then the final run can start (`benign.source: panel`).

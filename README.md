@@ -41,7 +41,9 @@ Python 3.15 and git. Everything runs through `make`:
 
 The 9 planned Common Crawl crawls are split into three parts (`benign.fetch_parts`), each run on a
 machine with its own internet connection, because Common Crawl throttles per connection. Part 1
-(this Mac) fetches the first crawl; parts 2 and 3 start from its finished file. Splitting changes
+(this Mac) fetches the first crawl; parts 2 and 3 start from its finished file
+(`data/interim/benign/urls/CC-MAIN-2024-42.parquet`) and the panel (`data/interim/benign/panel.parquet`,
+checked against the one they rebuild), shared through a private folder. Splitting changes
 nothing in the results: later crawls only look up domains found in the first one. Plain-language
 guide for the helpers: [docs/DOWNLOAD_HELPERS.md](docs/DOWNLOAD_HELPERS.md).
 
