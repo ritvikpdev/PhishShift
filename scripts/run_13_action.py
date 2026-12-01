@@ -296,17 +296,18 @@ def cost(cfg: dict) -> dict:
     return out
 
 
-def h4_budget(res: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, bool]:
+def h4_budget(res: pd.DataFrame, cfg: dict, view: str = "") -> tuple[pd.DataFrame, bool]:
     """Targeted (novelty, pattern) minus random and uncertainty on recall recovered at the main
-    budget, injection runs, paired by (family, seed), family-cluster bootstrap."""
+    budget, injection runs, paired by (family, seed), family-cluster bootstrap. `view` "_1fpr"
+    uses recall at a matched 1% FPR (reported alongside; the design's test is the default)."""
     main = res[(res["background"] == "stationary") & (res["grid"] == "main")]
-    main = main[main["recovery_defined"]]
+    main = main[main[f"recovery_defined{view}"]]
     rows = []
     for t in ("novelty", "pattern"):
         for b in ("random", "uncertainty"):
             r = evaluate.paired_diff(
                 main,
-                "recall_recovered",
+                f"recall_recovered{view}",
                 "strategy",
                 b,
                 t,
@@ -375,27 +376,32 @@ def main() -> None:
         )
         pol.to_parquet(res_dir / "policy_results.parquet", index=False)
         h4t, supported = h4_budget(res, cfg)
+        h4m, supported_m = h4_budget(res, cfg, "_1fpr")
         facts = summarise(res, pol, h4t, supported, prov, c)
+        facts |= {
+            "h4_budget_matched_fpr": h4m.to_dict("records"),
+            "h4_budget_matched_fpr_supported": supported_m,
+        }
         (res_dir / "hypothesis_h4_budget.json").write_text(
             json.dumps(facts, indent=2, default=str) + "\n"
         )
         (out / "action.json").write_text(json.dumps(facts, indent=2, default=str) + "\n")
-        (out / "action.md").write_text(render(facts, res, pol, h4t))
+        (out / "action.md").write_text(render(facts, res, pol, h4t, h4m))
         log.info("H4 budget supported=%s; undefined recovery %s", supported, facts["undefined"])
 
 
 def summarise(res, pol, h4t, supported, prov, c) -> dict:
-    undefined = (
-        res.groupby(["background", "grid"])["recovery_defined"]
-        .agg(lambda s: int((~s).sum()))
-        .to_dict()
-    )
+    def count(col: str) -> dict:
+        n = res.groupby(["background", "grid"])[col].agg(lambda s: int((~s).sum())).to_dict()
+        return {f"{b} {g}": v for (b, g), v in n.items()}
+
     return {
         "provenance": prov,
         "h4_budget_supported": supported,
         "h4_budget": h4t.to_dict("records"),
         "runs": int(len(res)),
-        "undefined": {f"{b} {g}": n for (b, g), n in undefined.items()},
+        "undefined": count("recovery_defined"),
+        "undefined_matched_fpr": count("recovery_defined_1fpr"),
         "policies": policy_table(pol).to_dict("records"),
         "cost": c,
     }
@@ -407,6 +413,8 @@ def policy_table(pol: pd.DataFrame) -> pd.DataFrame:
         recall_mean=("recall_fixed", "mean"),
         recall_min=("recall_fixed", "min"),
         fpr_mean=("fpr_fixed", "mean"),
+        recall_at_1fpr_mean=("recall_at_1fpr", "mean"),
+        benign_per_week=("n_benign", "median"),
     )
     agg["retrains"] = last["retrains"]
     agg["labels_budget"] = last["labels_budget"]
@@ -414,23 +422,20 @@ def policy_table(pol: pd.DataFrame) -> pd.DataFrame:
     return agg.reindex([p for p in policy.POLICIES if p in agg.index]).reset_index()
 
 
-def render(f: dict, res: pd.DataFrame, pol: pd.DataFrame, h4t: pd.DataFrame) -> str:
+def render(
+    f: dict, res: pd.DataFrame, pol: pd.DataFrame, h4t: pd.DataFrame, h4m: pd.DataFrame
+) -> str:
     p = f["provenance"]
     verdict = "**supported**" if f["h4_budget_supported"] else "**not supported**"
+    verdict_m = "supported" if f["h4_budget_matched_fpr_supported"] else "not supported"
+    keys = ["background", "grid", "strategy", "budget", "flip_rate", "delay_weeks"]
     cols = ["recall_recovered", "recall_policy", "injected_recall_policy", "phish_labeled"]
-    by = (
-        res[res["recovery_defined"]]
-        .groupby(["background", "grid", "strategy", "budget", "flip_rate", "delay_weeks"])[cols]
-        .mean()
-        .reset_index()
-    )
-    ref = (
-        res.groupby(["background", "grid", "delay_weeks"])[
-            ["recall_none", "recall_supply", "recall_oracle"]
-        ]
-        .mean()
-        .reset_index()
-    )
+    by = res[res["recovery_defined"]].groupby(keys)[cols].mean().reset_index()
+    cols_m = ["recall_recovered_1fpr", "recall_1fpr_policy"]
+    by_m = res[res["recovery_defined_1fpr"]].groupby(keys)[cols_m].mean().reset_index()
+    refs = ["recall_none", "recall_supply", "recall_oracle"]
+    refs += [f"recall_1fpr_{k}" for k in ("none", "supply", "oracle")]
+    ref = res.groupby(["background", "grid", "delay_weeks"])[refs].mean().reset_index()
     return "\n".join(
         [
             "# Step 13: labeling budget, analyst noise, retraining policies (H4, part 2)",
@@ -453,13 +458,33 @@ def render(f: dict, res: pd.DataFrame, pol: pd.DataFrame, h4t: pd.DataFrame) -> 
             "## Recall recovered by setting",
             "",
             markdown_table(by, digits=3),
-            "Reference recalls (no retrain; retrain on supply and canary labels only; oracle):",
+            "## Alongside: recall at a matched 1% FPR",
+            "",
+            "Each retrain also changes the false-alarm rate (it sees eval-domain benign through "
+            "the canary), so recall at each model's own threshold compares models at different "
+            "FPRs. Here every model's threshold is set on the same evaluation benign rows at 1% "
+            "FPR (rows unseen by every model; benign domains unseen by every non-oracle model, so "
+            "the oracle is an upper bound and recovery against it is conservative). Not the "
+            f"design's H4 test; on this view H4 would be {verdict_m}.",
+            "",
+            markdown_table(h4m, digits=3),
+            f"Undefined recovery on this view: {f['undefined_matched_fpr']}. It needs at least "
+            "100 evaluation benign rows; median per run: "
+            f"{res.groupby('background')['eval_benign'].median().to_dict()}.",
+            "",
+            markdown_table(by_m, digits=3),
+            "## Reference recalls",
+            "",
+            "No retrain; retrain on supply and canary labels only; oracle. Own threshold, then "
+            "matched 1% FPR:",
             "",
             markdown_table(ref, digits=3),
             "## Retraining policies (chronological realistic logreg)",
             "",
             "Each retrain buys the policy budget of labels and uses the last 8 labeled weeks plus "
-            "canary labels; alarm-triggered retrains happen at the step 9 LF alarms.",
+            "canary labels; alarm-triggered retrains happen at the step 9 LF alarms. FPR and "
+            "recall at 1% FPR use benign rows from domains the model in force never trained on; "
+            "`benign_per_week` is how many there were (median), so check it before reading FPR.",
             "",
             markdown_table(pd.DataFrame(f["policies"]), digits=3),
             f"Cost check: projected {f['cost']['projected_hours']:.1f} h "

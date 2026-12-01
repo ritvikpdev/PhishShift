@@ -155,9 +155,10 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
 - Skeleton scaled down: step 1 benign sample (200 domains), 11 phishing a week at 1:100, layout
   4 train / 4 reference / 8 monitored weeks.
 - **Step 13 (provisional):** recall recovered is undefined in 90% of injection runs and 98% of
-  real-alarm runs: the oracle retrain has *lower* recall than no retrain, because every retrain sees
-  eval-domain benign through the canary and cuts the FPR on unseen domains from 21% to about 1%.
-  Recorded, not tuned; revisit on the panel. Policy retrains buy 200 random labels; alarm retrains
+  real-alarm runs: the oracle retrain has *lower* recall than no retrain at its own threshold. The
+  retrained models' FPR, and recall at a matched 1% FPR (reported alongside), cannot be measured on
+  the stand-in pool: its 66 eval domains are nearly all seen through canary and budget labels.
+  Recorded, not tuned; revisit on the panel (about 1,400 eval domains). Policy retrains buy 200 random labels; alarm retrains
   use the step 9 alarm weeks (detection is not re-simulated after a retrain).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,

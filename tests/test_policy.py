@@ -58,6 +58,10 @@ def test_simulated_analyst_flip_rate():
 
 def test_recall_recovered_guard():
     assert policy.recall_recovered(0.7, 0.5, 0.9, 0.02) == pytest.approx(0.5)
+    nan = float("nan")
+    assert policy.recall_recovered(nan, 0.5, 0.9, 0.02) is None
+    assert policy.recall_recovered(0.7, nan, 0.9, 0.02) is None
+    assert policy.recall_recovered(0.7, 0.5, nan, 0.02) is None
     assert policy.recall_recovered(0.7, 0.5, 0.51, 0.02) is None
 
 
@@ -104,9 +108,17 @@ def _world(tmp_path, weeks=16, n_p=30, n_b=150, inject_from=10):
     df["domain_key"] = df["domain_key"].astype(int)
     rng = np.random.default_rng(0)
     stream = df.assign(score=rng.random(len(df)), novelty=rng.random(len(df)))
-    model = models.train(df[df["t"] < 4], "logreg", cfg, seed=0)
+    # supply: the same phishing, benign from separate (train-group) domains, as in the real runs
+    ben = df["label"] == 0
+    supply = df.copy()
+    supply.loc[ben, "url"] = supply.loc[ben, "url"].str.replace(
+        "www.site", "www.train", regex=False
+    )
+    supply.loc[ben, "domain_key"] += 1000
+    supply.loc[ben, "url_key"] += 10**6
+    model = models.train(supply[supply["t"] < 4], "logreg", cfg, seed=0)
     canary_rows = df.groupby("t").head(5)
-    w = policy.World(model, "logreg", stream, df, canary_rows)
+    w = policy.World(model, "logreg", stream, supply, canary_rows)
     return w, cfg
 
 
@@ -164,3 +176,31 @@ def test_run_policy_counts_retrains_and_labels(tmp_path):
     assert every.set_index("t")["retrains"].to_dict() == {10: 1, 11: 1, 12: 1, 13: 1, 14: 2, 15: 2}
     assert every["labels_budget"].iloc[-1] == 40
     assert every["recall_fixed"].between(0, 1).all()
+
+
+def test_eval_rows_shared_and_oracle_domains_kept(tmp_path):
+    w, cfg = _world(tmp_path)
+    cfg["action"]["eval_weeks"] = 2
+    rows = w.stream[w.stream["t"].isin([12, 13])]
+    b = rows[rows["label"] == 0]
+
+    class _F:
+        def __init__(self, urls, doms):
+            self.train_url_keys, self.train_benign_domain_keys = set(urls), set(doms)
+
+    policy_m = _F([rows["url_key"].iloc[0]], [b["domain_key"].iloc[0]])
+    oracle = _F([rows["url_key"].iloc[1]], set(b["domain_key"]))  # the oracle saw every domain
+    ev = policy._eval_rows(w, 12, cfg, [policy_m], [oracle])
+    assert set(ev["t"]) == {12, 13}
+    assert not ev["url_key"].isin(rows["url_key"].iloc[:2]).any()
+    assert not ((ev["label"] == 0) & (ev["domain_key"] == b["domain_key"].iloc[0])).any()
+    assert (ev["label"] == 0).sum() > 0  # oracle domains are not dropped
+
+
+def test_budget_experiment_reports_matched_fpr_view(tmp_path):
+    w, cfg = _world(tmp_path, n_b=400)
+    sets = [{"strategy": "random", "budget": 10, "flip_rate": 0.0, "delay_weeks": 4}]
+    res = policy.budget_experiment(w, 11, sets, cfg, seed=0)
+    cols = ["recall_1fpr_none", "recall_1fpr_policy", "recall_1fpr_oracle"]
+    assert res[cols].stack().between(0, 1).all() and res["eval_benign"].iloc[0] >= 100
+    assert {"recall_recovered_1fpr", "recovery_defined_1fpr"} <= set(res.columns)

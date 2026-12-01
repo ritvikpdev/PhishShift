@@ -57,26 +57,44 @@ Runs: 735. Undefined recovery (excluded): {'chronological main': 205, 'stationar
 | stationary | main | random | 200 | 0.000 | 4 | 0.947 | 0.899 | 0.994 | 16.000 |
 | stationary | main | uncertainty | 200 | 0.000 | 4 | -0.870 | 0.790 | 0.927 | 16.000 |
 
-Reference recalls (no retrain; retrain on supply and canary labels only; oracle):
+## Alongside: recall at a matched 1% FPR
 
-| background | grid | delay_weeks | recall_none | recall_supply | recall_oracle |
-|---|---|---|---|---|---|
-| chronological | main | 4 | 0.906 | 0.701 | 0.759 |
-| stationary | budget | 4 | 0.902 | 0.803 | 0.800 |
-| stationary | delay | 2 | 0.902 | 0.830 | 0.795 |
-| stationary | delay | 6 | 0.902 | 0.786 | 0.802 |
-| stationary | flip | 4 | 0.902 | 0.803 | 0.800 |
-| stationary | main | 4 | 0.872 | 0.799 | 0.787 |
+Each retrain also changes the false-alarm rate (it sees eval-domain benign through the canary), so recall at each model's own threshold compares models at different FPRs. Here every model's threshold is set on the same evaluation benign rows at 1% FPR (rows unseen by every model; benign domains unseen by every non-oracle model, so the oracle is an upper bound and recovery against it is conservative). Not the design's H4 test; on this view H4 would be not supported.
+
+| targeted | versus | mean | ci_lo | ci_hi | p | n_pairs |
+|---|---|---|---|---|---|---|
+| novelty | random |  |  |  |  | 0 |
+| novelty | uncertainty |  |  |  |  | 0 |
+| pattern | random |  |  |  |  | 0 |
+| pattern | uncertainty |  |  |  |  | 0 |
+
+Undefined recovery on this view: {'chronological main': 210, 'stationary budget': 150, 'stationary delay': 150, 'stationary flip': 75, 'stationary main': 150}. It needs at least 100 evaluation benign rows; median per run: {'chronological': 0.0, 'stationary': 0.0}.
+
+| background | grid | strategy | budget | flip_rate | delay_weeks | recall_recovered_1fpr | recall_1fpr_policy |
+|---|---|---|---|---|---|---|---|
+
+## Reference recalls
+
+No retrain; retrain on supply and canary labels only; oracle. Own threshold, then matched 1% FPR:
+
+| background | grid | delay_weeks | recall_none | recall_supply | recall_oracle | recall_1fpr_none | recall_1fpr_supply | recall_1fpr_oracle |
+|---|---|---|---|---|---|---|---|---|
+| chronological | main | 4 | 0.906 | 0.701 | 0.759 |  |  |  |
+| stationary | budget | 4 | 0.902 | 0.803 | 0.800 |  |  |  |
+| stationary | delay | 2 | 0.902 | 0.830 | 0.795 |  |  |  |
+| stationary | delay | 6 | 0.902 | 0.786 | 0.802 |  |  |  |
+| stationary | flip | 4 | 0.902 | 0.803 | 0.800 |  |  |  |
+| stationary | main | 4 | 0.872 | 0.799 | 0.787 |  |  |  |
 
 ## Retraining policies (chronological realistic logreg)
 
-Each retrain buys the policy budget of labels and uses the last 8 labeled weeks plus canary labels; alarm-triggered retrains happen at the step 9 LF alarms.
+Each retrain buys the policy budget of labels and uses the last 8 labeled weeks plus canary labels; alarm-triggered retrains happen at the step 9 LF alarms. FPR and recall at 1% FPR use benign rows from domains the model in force never trained on; `benign_per_week` is how many there were (median), so check it before reading FPR.
 
-| policy | recall_mean | recall_min | fpr_mean | retrains | labels_budget | labels_canary |
-|---|---|---|---|---|---|---|
-| static | 0.899 | 0.760 | 0.212 | 0 | 0 | 0 |
-| weekly | 0.751 | 0.340 | 0.014 | 87 | 17400 | 5450 |
-| every_4_weeks | 0.750 | 0.540 | 0.008 | 22 | 4400 | 5450 |
-| alarm | 0.688 | 0.280 | 0.015 | 14 | 2800 | 5450 |
+| policy | recall_mean | recall_min | fpr_mean | recall_at_1fpr_mean | benign_per_week | retrains | labels_budget | labels_canary |
+|---|---|---|---|---|---|---|---|---|
+| static | 0.899 | 0.760 | 0.212 | 0.557 | 1174.000 | 0 | 0 | 0 |
+| weekly | 0.751 | 0.340 | 0.014 |  | 3.000 | 87 | 17400 | 5450 |
+| every_4_weeks | 0.750 | 0.540 | 0.008 |  | 4.000 | 22 | 4400 | 5450 |
+| alarm | 0.688 | 0.280 | 0.015 | 0.687 | 2.000 | 14 | 2800 | 5450 |
 
 Cost check: projected 0.1 h (limit 24 h).

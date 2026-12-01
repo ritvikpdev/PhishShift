@@ -381,11 +381,14 @@ or 6 weeks late. The same is done at each real alarm on the real timeline.
 
 *Provisional result:* the test could not answer the question on the stand-in data. In 90% of runs
 the best case was not better than doing nothing, so "how much came back" is undefined. Two
-reasons: the filter already caught 94% of the planted attack, and every retrain also learns what
-the normal websites it is tested on look like, which cuts its false alarms from 21% to about 1%
-but also makes it stricter, so it catches fewer phishing links. The schedules show the same
-trade-off: never retraining keeps recall at 0.90 but with 21% false alarms; retraining weekly gives
-0.75 recall at 1.4% false alarms. One clear pattern: a careless checker hurts the smart strategies
+reasons: the filter already caught 94% of the planted attack, and every retrain ends up stricter
+(it catches fewer phishing links at its own threshold). The schedules agree: never retraining keeps
+recall at 0.90 (with 21% false alarms), retraining weekly gives 0.75. We cannot yet say what the
+retrained filters' false-alarm rate is: the stand-in data has only 66 normal websites for testing,
+and the weekly sample and the bought labels soon cover nearly all of them, so almost no unseen
+normal links are left to test on. We also report recall at a fixed 1% false-alarm rate next to the
+design's measure (your decision); for the same reason it can only be computed on the full data,
+which has about 1,400 test websites. One clear pattern: a careless checker hurts the smart strategies
 much more than random picking (recall 0.61 for novelty vs 0.87 for random), because the smart
 strategies pick many normal-looking-but-new links, and wrong answers on those mislead the filter.
 
@@ -398,7 +401,8 @@ uses the alarms of step 9 (we do not re-run the detector after each retrain). We
 undefined result instead of changing the rule after seeing it.
 
 **Key note:** with recall alone, a filter that raises many false alarms looks better than one that
-does not; compare strategies only together with their false-alarm rate.
+does not; compare strategies at the same false-alarm rate, and check how many normal links that
+rate rests on.
 
 ---
 

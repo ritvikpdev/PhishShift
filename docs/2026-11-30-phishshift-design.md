@@ -167,13 +167,21 @@ the earlier draft and why.
   the selection week labeled; `recall_supply` (retrain without budget labels) reported alongside.
   Provisional: H4 budget not supported, and not informative: recovery is undefined in 90% of
   stationary and 98% of chronological main runs (735 runs). Finding: the oracle gap is negative
-  (oracle recall 0.79 vs no retrain 0.87) because (a) the deployed model already catches 94% of
-  the injected family and (b) every retrain sees eval-domain benign (canary) and cuts FPR on unseen
-  domains from 21% to about 1%, so recall at each model's own threshold falls. Policies: static
-  recall 0.90 at FPR 0.21; weekly 0.75 at 0.014; every 4 weeks 0.75 at 0.008; alarm 0.69 at 0.015.
+  (oracle recall 0.79 vs no retrain 0.87): (a) the deployed model already catches 94% of the
+  injected family, and (b) every retrain has lower recall at its own threshold (its validation now
+  holds eval-domain benign from the canary). Policies: static recall 0.90 (FPR 0.21), weekly 0.75,
+  every 4 weeks 0.75, alarm 0.69. The retrained models' FPR cannot be measured on the stand-in pool:
+  it has 66 eval domains, and canary and budget labels cover nearly all of them, leaving 0 to 4
+  unseen benign rows a week (corrected 2026-12-01; an earlier entry read those as an FPR drop).
   10% analyst noise hurts targeted strategies most (novelty recall 0.61, random 0.87). Bug fixed:
   validation groups of rows flipped to phishing (no campaign) are now the row itself. Recorded, not
   tuned; revisit on the panel.
+- 2026-12-01 step 13 addition (user decision): recall at a matched 1% FPR reported alongside the
+  design's recall at each model's own threshold (budget runs: `recall_1fpr_*`,
+  `recall_recovered_1fpr`; policies: `recall_at_1fpr`). Evaluation rows are shared by all compared
+  models: URLs unseen by any, benign domains unseen by any non-oracle model (the oracle labels a
+  whole week, nearly every eval domain, so it stays an upper bound). Helpers receive two starter
+  files: crawl 1's URLs and panel.parquet (so the panel check compares against this Mac's).
 
 ---
 
@@ -519,6 +527,9 @@ small priority queue). All other labels arrive after `label_delay_weeks`.
 - **Recall recovered:** `(R_policy - R_no_retrain) / (R_oracle - R_no_retrain)` over the next 4 weeks.
   If `R_oracle - R_no_retrain < min_recovery_gap`, the run is marked `recovery_defined = false` and
   excluded; report how many.
+- **Alongside (added 2026-12-01, user decision):** the same recovery with recall at a matched 1% FPR
+  (threshold set on the shared evaluation benign rows), because a retrain also changes the FPR. The
+  H4 test above stays the design's test; the matched view is reported next to it.
 - **Policies (chronological):** static, weekly, every 4 weeks, alarm-triggered. Report recall vs labels and
   retrains.
 - **Cost check:** after the skeleton run of step 13, project the full wall time. If it exceeds

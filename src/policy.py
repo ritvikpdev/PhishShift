@@ -128,20 +128,33 @@ def retrain_set(
     return df.assign(sample_weight=weight).reset_index(drop=True)
 
 
-def _eval_rows(world: World, arrive: int, cfg: dict, trained: list) -> pd.DataFrame:
-    """Phishing rows of the `eval_weeks` weeks from `arrive`, minus every URL any compared model
-    trained on (the same rows for every model)."""
+def _eval_rows(world: World, arrive: int, cfg: dict, trained: list, oracles: list) -> pd.DataFrame:
+    """Rows of the `eval_weeks` weeks from `arrive`, the same for every compared model: minus
+    every URL any model trained on, and benign rows from any benign domain a non-oracle model
+    trained on. The oracle labels a whole week, which covers nearly every eval domain; it keeps
+    that advantage (an upper bound), so recovery against it is conservative."""
     t = world.stream["t"]
     rows = world.stream[(t >= arrive) & (t < arrive + cfg["action"]["eval_weeks"])]
-    rows = rows[rows["label"] == 1]
-    seen = set().union(*(m.train_url_keys for m in trained))
-    return rows[~rows["url_key"].isin(seen)]
+    seen = set().union(*(m.train_url_keys for m in [*trained, *oracles]))
+    doms = set().union(*(m.train_benign_domain_keys for m in trained))
+    drop = rows["url_key"].isin(seen) | ((rows["label"] == 0) & rows["domain_key"].isin(doms))
+    return rows[~drop]
 
 
-def _recall(m: models.TrainedModel, rows: pd.DataFrame) -> float:
+def _recalls(m: models.TrainedModel, rows: pd.DataFrame, fpr: float) -> tuple[float, float, float]:
+    """(recall at the model's fixed threshold, recall on injected rows, recall at `fpr` set on
+    these benign rows: the matched false-alarm view). NaN where rows are missing; the matched view
+    needs at least 1 / `fpr` benign rows."""
+    nan = float("nan")
     if rows.empty:
-        return float("nan")
-    return metrics.recall_at_threshold(rows["label"], models.score(m, rows), m.threshold)
+        return nan, nan, nan
+    y, s = rows["label"].to_numpy(), models.score(m, rows)
+    ph = y == 1
+    inj = ph & rows["is_injected"].to_numpy(bool) if "is_injected" in rows else np.zeros_like(ph)
+    fixed = float((s[ph] > m.threshold).mean()) if ph.any() else nan
+    injected = float((s[inj] > m.threshold).mean()) if inj.any() else nan
+    matched = metrics.recall_at_fpr(y, s, fpr) if (y == 0).sum() >= 1 / fpr and ph.any() else nan
+    return fixed, injected, float(matched)
 
 
 def budget_experiment(world, select_t, settings, cfg, seed) -> pd.DataFrame:
@@ -180,15 +193,20 @@ def budget_experiment(world, select_t, settings, cfg, seed) -> pd.DataFrame:
             "injected_labeled": int(lab["is_injected"].sum()) if "is_injected" in lab else 0,
         }
     arrive = select_t + a["budget_label_weeks"]
-    ev = _eval_rows(world, arrive, cfg, [world.model, *trained.values()])
-    inj = ev[ev["is_injected"].astype(bool)] if "is_injected" in ev else ev.iloc[:0]
-    r = {k: (_recall(m, ev), _recall(m, inj)) for k, m in trained.items()}
-    r_none = (_recall(world.model, ev), _recall(world.model, inj))
+    oracles = [m for k, m in trained.items() if k[0] == "oracle"]
+    others = [world.model, *(m for k, m in trained.items() if k[0] != "oracle")]
+    ev = _eval_rows(world, arrive, cfg, others, oracles)
+    fpr = cfg["model"]["fpr"]
+    r = {k: _recalls(m, ev, fpr) for k, m in trained.items()}
+    r_none = _recalls(world.model, ev, fpr)
+    gap = a["min_recovery_gap"]
     out = []
     for st in settings:  # loop over settings
         d = st["delay_weeks"]
         key = ("policy", st["strategy"], st["budget"], st["flip_rate"], d)
-        rec = recall_recovered(r[key][0], r_none[0], r[("oracle", d)][0], a["min_recovery_gap"])
+        orc, sup, pol = r[("oracle", d)], r[("supply", d)], r[key]
+        rec = recall_recovered(pol[0], r_none[0], orc[0], gap)
+        rec_m = recall_recovered(pol[2], r_none[2], orc[2], gap)
         out.append(
             {
                 **st,
@@ -196,17 +214,24 @@ def budget_experiment(world, select_t, settings, cfg, seed) -> pd.DataFrame:
                 "random_share": a["random_share"],
                 **meta[key],
                 "labels_total": meta[key]["labels_budget"] + meta[key]["labels_canary"],
-                "eval_phish": int(len(ev)),
-                "eval_injected": int(len(inj)),
+                "eval_phish": int((ev["label"] == 1).sum()),
+                "eval_benign": int((ev["label"] == 0).sum()),
+                "eval_injected": int(ev["is_injected"].sum()) if "is_injected" in ev else 0,
                 "recall_none": r_none[0],
-                "recall_supply": r[("supply", d)][0],
-                "recall_policy": r[key][0],
-                "recall_oracle": r[("oracle", d)][0],
+                "recall_supply": sup[0],
+                "recall_policy": pol[0],
+                "recall_oracle": orc[0],
                 "injected_recall_none": r_none[1],
-                "injected_recall_policy": r[key][1],
-                "injected_recall_oracle": r[("oracle", d)][1],
+                "injected_recall_policy": pol[1],
+                "injected_recall_oracle": orc[1],
                 "recall_recovered": rec,
                 "recovery_defined": rec is not None,
+                "recall_1fpr_none": r_none[2],
+                "recall_1fpr_supply": sup[2],
+                "recall_1fpr_policy": pol[2],
+                "recall_1fpr_oracle": orc[2],
+                "recall_recovered_1fpr": rec_m,
+                "recovery_defined_1fpr": rec_m is not None,
             }
         )
     return pd.DataFrame(out)
@@ -215,9 +240,12 @@ def budget_experiment(world, select_t, settings, cfg, seed) -> pd.DataFrame:
 def recall_recovered(
     r_policy: float, r_none: float, r_oracle: float, min_gap: float
 ) -> float | None:
-    """(R_policy - R_none) / (R_oracle - R_none); None when the oracle gap is below `min_gap`."""
+    """(R_policy - R_none) / (R_oracle - R_none); None when the oracle gap is below `min_gap` or
+    any recall is missing (NaN)."""
     gap = r_oracle - r_none
-    return None if gap < min_gap else float((r_policy - r_none) / gap)
+    if not gap >= min_gap or np.isnan(r_policy):
+        return None
+    return float((r_policy - r_none) / gap)
 
 
 def policy_schedule(name: str, weeks: list[int], alarm_weeks: list[int], every: int) -> list[int]:
@@ -257,13 +285,17 @@ def run_policy(world, name, select_weeks, eval_weeks, cfg, seed) -> pd.DataFrame
             retrains, labels = retrains + 1, labels + len(lab)
         week = models.exclude_seen(world.stream[world.stream["t"] == t], model)
         y = week["label"].to_numpy()
-        pred = models.score(model, week) > model.threshold if len(week) else np.array([], bool)
+        sc = models.score(model, week) if len(week) else np.array([])
+        pred = sc > model.threshold
         out.append(
             {
                 "policy": name,
                 "t": int(t),
                 "recall_fixed": float(pred[y == 1].mean()) if (y == 1).any() else float("nan"),
                 "fpr_fixed": float(pred[y == 0].mean()) if (y == 0).any() else float("nan"),
+                "recall_at_1fpr": float(metrics.recall_at_fpr(y, sc, cfg["model"]["fpr"]))
+                if (y == 0).sum() >= 1 / cfg["model"]["fpr"] and (y == 1).any()
+                else float("nan"),
                 "n_phish": int((y == 1).sum()),
                 "n_benign": int((y == 0).sum()),
                 "retrains": retrains,

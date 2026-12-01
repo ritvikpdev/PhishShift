@@ -74,12 +74,21 @@
     "stationary flip": 65,
     "stationary main": 135
   },
+  "undefined_matched_fpr": {
+    "chronological main": 210,
+    "stationary budget": 150,
+    "stationary delay": 150,
+    "stationary flip": 75,
+    "stationary main": 150
+  },
   "policies": [
     {
       "policy": "static",
       "recall_mean": 0.8994252873563219,
       "recall_min": 0.76,
       "fpr_mean": 0.21209540034071553,
+      "recall_at_1fpr_mean": 0.5570114942528736,
+      "benign_per_week": 1174.0,
       "retrains": 0,
       "labels_budget": 0,
       "labels_canary": 0
@@ -89,6 +98,8 @@
       "recall_mean": 0.7506896551724138,
       "recall_min": 0.34,
       "fpr_mean": 0.013565891472868215,
+      "recall_at_1fpr_mean": NaN,
+      "benign_per_week": 3.0,
       "retrains": 87,
       "labels_budget": 17400,
       "labels_canary": 5450
@@ -98,6 +109,8 @@
       "recall_mean": 0.7504597701149426,
       "recall_min": 0.54,
       "fpr_mean": 0.007662835249042145,
+      "recall_at_1fpr_mean": NaN,
+      "benign_per_week": 4.0,
       "retrains": 22,
       "labels_budget": 4400,
       "labels_canary": 5450
@@ -107,6 +120,8 @@
       "recall_mean": 0.6877011494252874,
       "recall_min": 0.28,
       "fpr_mean": 0.014627268989014862,
+      "recall_at_1fpr_mean": 0.6866666666666666,
+      "benign_per_week": 2.0,
       "retrains": 14,
       "labels_budget": 2800,
       "labels_canary": 5450
@@ -120,5 +135,44 @@
     "lf_alarms": 14,
     "projected_hours": 0.10354646840677253,
     "max_projected_hours": 24
-  }
+  },
+  "h4_budget_matched_fpr": [
+    {
+      "targeted": "novelty",
+      "versus": "random",
+      "mean": NaN,
+      "ci_lo": NaN,
+      "ci_hi": NaN,
+      "p": NaN,
+      "n_pairs": 0
+    },
+    {
+      "targeted": "novelty",
+      "versus": "uncertainty",
+      "mean": NaN,
+      "ci_lo": NaN,
+      "ci_hi": NaN,
+      "p": NaN,
+      "n_pairs": 0
+    },
+    {
+      "targeted": "pattern",
+      "versus": "random",
+      "mean": NaN,
+      "ci_lo": NaN,
+      "ci_hi": NaN,
+      "p": NaN,
+      "n_pairs": 0
+    },
+    {
+      "targeted": "pattern",
+      "versus": "uncertainty",
+      "mean": NaN,
+      "ci_lo": NaN,
+      "ci_hi": NaN,
+      "p": NaN,
+      "n_pairs": 0
+    }
+  ],
+  "h4_budget_matched_fpr_supported": false
 }
