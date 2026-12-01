@@ -21,7 +21,7 @@ the earlier draft and why.
 - [x] 13 Action: labeling budget, policies (H4 part 2)
 - [x] 14 Confirmation, replication, sensitivity
 - [ ] 15 Optional registry enrichment
-- [ ] 16 Results freeze and demo
+- [x] 16 Results freeze and demo
 - [ ] 17 Reproducibility pass
 
 ## Build log
@@ -198,6 +198,16 @@ the earlier draft and why.
   benign URLs are root-only, outside the path-bearing scope. `evaluate.hypothesis_report` assembles
   H1 to H4 from the hypothesis files (steps 6 and 12 now write hypothesis_h1 and
   hypothesis_h4_themes). `--reuse-confirm` reruns replication and sensitivity only.
+- 2026-12-01 step 16: `make freeze` (0.5 s): three new figures (real-drift timeline with LF CUSUM
+  and alarms, H2 delays for the core grid and confirm runs, retraining policies) next to the decay
+  and power figures; `reports/figures/manifest.json` records each figure's sha256 and the sha256 of
+  the result files it was drawn from, the benign provenance and the commit (`src/freeze.py`;
+  `check_manifest` re-hashes). `frozen` is false until the benign data is final; figure titles say
+  PROVISIONAL. Demo bundle `reports/demo/` (700 KB: hypotheses, timeline, H2, power, themes items,
+  policies, figure copies, meta, its own manifest; no URLs). `app/streamlit_app.py` (`make demo`)
+  reads only that folder (or `PHISHSHIFT_DEMO_DIR`); five tabs; tested with Streamlit's AppTest on
+  a synthetic bundle. Added streamlit 1.67.0. Palette: the reference categorical order (LF blue,
+  best baseline orange, other baselines gray, fixed per entity).
 
 ---
 
@@ -745,6 +755,10 @@ significant_patterns(ep, q) -> DataFrame;  group_themes(ep, tx_now, jaccard, exa
 pattern_rows(ep, tx_now) -> list[ndarray]   # supporting rows per pattern
 family_signature(tx_donors, tx_anchor, n_items) -> list[str]
 theme_recovered(themes, signature, injected_mask, min_precision) -> bool
+# src/freeze.py (step 16)
+sha256(path) -> str;  git_commit(repo) -> str   # "-dirty" when tracked files changed
+manifest(outputs, root, prov, commit) -> dict   # outputs {path: [inputs]}; frozen only if final
+write_manifest(m, path);  check_manifest(path, root) -> DataFrame   # re-hash: ok per file
 # src/policy.py
 select(candidates, strategy, budget, random_share, model, ref, themes, seed) -> Index
 simulate_labels(df, flip_rate, seed) -> DataFrame;  theme_match(tx, itemsets) -> ndarray

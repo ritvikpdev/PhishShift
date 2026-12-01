@@ -30,6 +30,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make grid` | Core injection grid: inject 10 families, compare detectors (H2) |
 | `make stress` | Canary + FUSED tier, stress grid: slow, mixed, benign shift (H3) |
 | `make explain` | Theme recovery summary (themes are mined inside `make grid`) |
+| `make freeze` / `make demo` | Step 16: figures with a checksummed manifest, the offline demo bundle; open the Streamlit demo |
 | `make confirm` | Step 14: confirm grid (3 runs), replication on Phishing.Database, static-set sensitivity, hypothesis report |
 | `make action-cost` / `make action` | Step 13: time one unit and project the run; then budget experiments and retraining policies (H4) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
@@ -114,10 +115,10 @@ lists (never committed, especially to a public repository) and grows to several 
 | 13 | Labeling budget and policies (H4) | Done (provisional numbers) | `make action`: [report](reports/action.md); recovery undefined in most runs (see deviations) |
 | 14 | Confirmation, replication, sensitivity | Done (provisional numbers) | `make confirm`: [report](reports/confirm.md), [all hypotheses](reports/hypotheses.md) |
 | 15 | Optional registry enrichment | | |
-| 16 | Results freeze and demo | | |
+| 16 | Results freeze and demo | Done (provisional; refreeze after the final run) | `make freeze`, `make demo`: [figures manifest](reports/figures/manifest.json), app reads `reports/demo/` only |
 | 17 | Reproducibility pass | | |
 
-Tests: 365 passing (about 17 s), including a contract test that every function in design section 5
+Tests: 374 passing (about 27 s; the demo app tests take 10 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)

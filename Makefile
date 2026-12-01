@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm fetch-part fetch-status
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-status
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -125,6 +125,14 @@ reports/confirm.md: scripts/run_14_confirm.py config.yaml src/experiment.py src/
 	$(PY) -m scripts.run_14_confirm
 
 confirm: reports/confirm.md  ## Step 14: confirm grid, replication, sensitivity, hypothesis report
+
+# Step 16: figures with a checksummed manifest, and the offline demo bundle
+reports/demo/manifest.json: scripts/run_16_freeze.py src/freeze.py reports/confirm.md | $(VENV)/.installed
+	$(PY) -m scripts.run_16_freeze
+
+freeze: reports/demo/manifest.json  ## Step 16: freeze figures (manifest) and build the demo bundle
+demo: $(VENV)/.installed  ## Step 16: open the demo (offline, reads reports/demo/ only)
+	$(VENV)/bin/streamlit run app/streamlit_app.py
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

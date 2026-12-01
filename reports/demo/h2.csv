@@ -1,0 +1,10 @@
+grid,versus,mean,ci_lo,ci_hi,n_pairs,lf_better
+core (stationary realistic logreg),baseline:b1,2.0083333333333333,0.6886458333333334,3.2230208333333334,240,True
+core (stationary realistic logreg),baseline:b2,2.595833333333333,1.4269791666666667,3.7030208333333325,240,True
+core (stationary realistic logreg),baseline:b3,-0.6791666666666667,-1.5607291666666667,0.10239583333333305,240,False
+core (stationary realistic logreg),baseline:s1,2.308333333333333,1.7017708333333332,2.9543749999999998,240,True
+core (stationary realistic logreg),baseline:s2,2.4791666666666665,1.1478125,3.5791666666666666,240,True
+core (stationary realistic logreg),baseline:s3,1.0416666666666667,-0.3458333333333333,2.2896875,240,False
+stationary dev logreg 5%,baseline:b3,1.0,-0.03333333333333333,2.3666666666666667,30,False
+stationary realistic hgb 10%,baseline:b3,-1.4333333333333333,-2.8874999999999997,-0.2,30,False
+chronological realistic logreg 10%,baseline:b3,0.5666666666666667,-0.7,2.484166666666666,30,False

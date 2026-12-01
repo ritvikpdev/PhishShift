@@ -448,6 +448,36 @@ holds.
 
 ---
 
+## Step 16: Freezing the figures and building the demo
+
+**What.** The final pictures of the project, a record of exactly where each one came from, and a
+small app that shows the results to anyone, without the data.
+
+**Why.** A figure is only trustworthy if you can tell which results it was drawn from. And people
+reviewing the project should be able to click through the findings without downloading gigabytes
+of phishing links (which we never share).
+
+**How.** Three new figures join the two from earlier steps: the real timeline (the filter's recall
+week by week, with the watchdog's alarm score and its alarms underneath), how much sooner LF alarms
+than each ordinary detector (with uncertainty bars), and the four retraining schedules. A
+**manifest** file lists every figure with a fingerprint (a checksum) of the figure and of each result
+file it was drawn from, plus the code version; if any result changes, its fingerprint no longer
+matches. The **demo** is a small folder of tables and pictures (700 KB, no web addresses at all) and
+a Streamlit app with five tabs: overview of the hypotheses, the real timeline, planted attacks,
+explanations, and labeling. It works offline. Run it with `make demo`.
+
+*Provisional:* everything is marked PROVISIONAL (in figure titles, a banner in the app, and
+`frozen: false` in the manifest) until the final rerun on the full data; then `make freeze` redraws
+and freezes it.
+
+> **Terms.** *Manifest*: a list of files with their fingerprints. *Checksum (sha256)*: a fingerprint
+> that changes if even one byte of a file changes. *Demo bundle*: the small folder the app reads.
+
+**Key note:** the demo never contains web addresses, only counts, rates and pattern words, so it is
+safe to share.
+
+---
+
 ## Side task: splitting the download over three computers
 
 **What.** The remaining Common Crawl download is split into three parts, each run by a different
@@ -475,7 +505,8 @@ speed-up.
 
 ## Coming next
 
-- **Steps 15-17:** optional extra data, final figures and demo, and a clean full rerun.
+- **Step 15** (optional extra data from domain registries) is switched off. **Step 17:** a clean
+  full rerun from the raw data, checking every test and output.
 - **Final run:** once the 9 planned crawls are in, switch to the real normal-link data and rerun
   steps 4 to 14 (about 2 to 3.5 hours; step 13 trains on far more normal links then), then
   report final numbers.

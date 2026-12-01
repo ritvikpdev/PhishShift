@@ -1,0 +1,246 @@
+"""PhishShift demo: runs offline from reports/demo/ only (design step 16).
+
+    streamlit run app/streamlit_app.py
+
+The folder can be overridden with the PHISHSHIFT_DEMO_DIR environment variable (tests use it).
+The bundle holds only aggregates and pattern items, never URLs.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+DEMO = Path(
+    os.environ.get("PHISHSHIFT_DEMO_DIR", Path(__file__).resolve().parents[1] / "reports" / "demo")
+)
+LF_BLUE, BEST_ORANGE, OTHER_GRAY, MUTED = "#257de0", "#f47230", "#9c9c9c", "#666666"
+POLICY_COLORS = {
+    "static": "#257de0",
+    "weekly": "#f47230",
+    "every_4_weeks": "#00b894",
+    "alarm": "#6a4ce2",
+}
+
+
+@st.cache_data
+def load(demo_dir: str) -> dict:
+    d = Path(demo_dir)
+    tables = {p.stem: pd.read_csv(p) for p in sorted(d.glob("*.csv"))}
+    tables["meta"] = json.loads((d / "meta.json").read_text())
+    return tables
+
+
+def figure(name: str, caption: str) -> None:
+    p = DEMO / "figures" / name
+    if p.exists():
+        st.image(str(p), caption=caption, width="stretch")
+
+
+def verdict(ok: bool) -> str:
+    return "supported" if ok else "not supported"
+
+
+def overview(b: dict) -> None:
+    hyp = b["hypotheses"]
+    meta = b["meta"]
+    st.markdown(
+        "A phishing URL filter decays as attackers change. PhishShift watches the weekly "
+        f"**unlabeled** traffic ({meta['ratio']} phishing to benign) and asks: is the model going "
+        "stale, what changed, and what should a person label to fix it?"
+    )
+    heads = {
+        "H1": "H1 decay: a model trained once loses recall",
+        "H2 (all baselines)": "H2 headline: the label-free detector (LF) alarms sooner",
+        "H3": "H3: canary labels add detection on slow drift",
+        "H4 (themes)": "H4: themes recover the planted change",
+        "H4 (budget, overall)": "H4: targeted labels beat random ones",
+    }
+    cols = st.columns(len(heads))
+    for col, (key, label) in zip(cols, heads.items(), strict=True):
+        row = hyp[hyp["hypothesis"] == key]
+        with col:
+            st.caption(label)
+            if row.empty:
+                st.markdown("not run")
+            else:
+                ok = bool(row["supported"].iloc[0])
+                st.markdown(f"{'✅' if ok else '❌'} **{verdict(ok)}**")
+    st.subheader("Every hypothesis")
+    st.dataframe(hyp, hide_index=True, width="stretch")
+
+
+def timeline(b: dict) -> None:
+    tl = b["timeline"].assign(week_start=lambda d: pd.to_datetime(d["week_start"]))
+    st.markdown(
+        "The model is trained once on the first 8 weeks. Top: its recall at the fixed threshold "
+        "(1% false positives on validation), with a 95% interval. Bottom: LF's CUSUM; it alarms "
+        "when it crosses the threshold that gives at most "
+        f"{b['meta']['cap_per_26_weeks']} false alarm per 26 quiet weeks."
+    )
+    base = alt.Chart(tl).encode(x=alt.X("week_start:T", title=None))
+    band = base.mark_area(color=LF_BLUE, opacity=0.15).encode(
+        y=alt.Y("ci_lo:Q", title="recall", scale=alt.Scale(domain=[0, 1])), y2="ci_hi:Q"
+    )
+    line = base.mark_line(color=LF_BLUE, strokeWidth=2).encode(
+        y="recall_fixed:Q",
+        tooltip=[
+            alt.Tooltip("week_key:N", title="week"),
+            alt.Tooltip("recall_fixed:Q", title="recall", format=".2f"),
+            alt.Tooltip("ci_lo:Q", format=".2f"),
+            alt.Tooltip("ci_hi:Q", format=".2f"),
+            alt.Tooltip("n_phish:Q", title="phishing URLs"),
+        ],
+    )
+    st.altair_chart((band + line).properties(height=260), width="stretch")
+    cus = tl.dropna(subset=["lf_cusum"])
+    c = alt.Chart(cus).encode(x=alt.X("week_start:T", title=None))
+    cl = c.mark_line(color=LF_BLUE, strokeWidth=2).encode(
+        y=alt.Y("lf_cusum:Q", title="LF CUSUM"),
+        tooltip=[
+            alt.Tooltip("week_key:N", title="week"),
+            alt.Tooltip("lf_cusum:Q", format=".2f"),
+            alt.Tooltip("lf_alarm:N", title="alarm"),
+        ],
+    )
+    pts = (
+        c.transform_filter(alt.datum.lf_alarm)
+        .mark_point(color=LF_BLUE, filled=True, size=70, stroke="white", strokeWidth=2)
+        .encode(y="lf_cusum:Q")
+    )
+    rule = (
+        alt.Chart(cus.head(1)).mark_rule(color=MUTED, strokeDash=[4, 4]).encode(y="lf_threshold:Q")
+    )
+    st.altair_chart((cl + pts + rule).properties(height=180), width="stretch")
+    n = int(tl["lf_alarm"].fillna(False).astype(bool).sum())
+    st.caption(f"LF alarms on the real timeline: {n}. Each alarm week is listed below.")
+    st.dataframe(
+        tl[tl["lf_alarm"].fillna(False).astype(bool)][
+            ["week_key", "week_start", "recall_fixed", "lf_cusum"]
+        ],
+        hide_index=True,
+    )
+
+
+def planted(b: dict) -> None:
+    best = b["meta"]["best_baseline"]
+    st.markdown(
+        "To test detection with a known answer, an attack family is removed from the background "
+        "and planted back at a chosen week and share of the weekly phishing. Every detector gets "
+        "the same false-alarm budget."
+    )
+    power = b["power"]
+    kind = st.radio("Injection", sorted(power["injection_type"].unique()), horizontal=True)
+    p = power[power["injection_type"] == kind].assign(
+        rate_pct=lambda d: d["rate"] * 100,
+        role=lambda d: d["detector"].map(
+            lambda x: "LF" if x == "LF" else ("best baseline" if x == best else "other")
+        ),
+    )
+    p = p[p["detector"] != "LF+E1"]
+    chart = (
+        alt.Chart(p)
+        .mark_line(point=True, strokeWidth=2)
+        .encode(
+            x=alt.X("rate_pct:Q", title="injected share of weekly phishing (%)"),
+            y=alt.Y("power:Q", title="share of runs with an alarm", scale=alt.Scale(domain=[0, 1])),
+            detail="detector:N",
+            color=alt.Color(
+                "role:N",
+                scale=alt.Scale(
+                    domain=["LF", "best baseline", "other"],
+                    range=[LF_BLUE, BEST_ORANGE, OTHER_GRAY],
+                ),
+                title=None,
+            ),
+            tooltip=[
+                "detector",
+                alt.Tooltip("rate_pct:Q", title="rate %"),
+                alt.Tooltip("power:Q", format=".2f"),
+                alt.Tooltip("censored_delay:Q", title="mean censored delay", format=".2f"),
+            ],
+        )
+    )
+    st.altair_chart(chart.properties(height=300), width="stretch")
+    st.subheader("How much sooner LF alarms (H2)")
+    figure("h2_delays.png", "Baseline minus LF censored delay, weeks; > 0 means LF is faster.")
+    st.dataframe(b["h2"], hide_index=True, width="stretch")
+
+
+def explanations(b: dict) -> None:
+    th = b["themes"]
+    st.markdown(
+        "At LF's first alarm, patterns that became much more common in the suspicious slices are "
+        "merged into **themes**. A theme recovers the planted family if it holds one of the "
+        "family's typical items and at least half its URLs are planted. Items only; example URLs "
+        "are never part of this demo."
+    )
+    rates = sorted(th["rate"].unique())
+    rate = st.select_slider(
+        "Injected share", options=rates, value=rates[-1], format_func=lambda r: f"{r:.0%}"
+    )
+    sel = th[th["rate"] == rate]
+    st.metric(
+        "Runs where a theme recovered the family",
+        f"{sel['recovered'].mean():.0%}",
+        help=f"{len(sel)} runs",
+    )
+    st.dataframe(
+        sel[
+            [
+                "family_id",
+                "seed",
+                "alarm_week",
+                "best_theme_items",
+                "best_theme_precision",
+                "signature",
+                "recovered",
+            ]
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def labeling(b: dict) -> None:
+    st.markdown(
+        "After an alarm, a person labels a small budget of URLs and the model is retrained. "
+        "Schedules compared on the real timeline: never, every week, every 4 weeks, and after "
+        "each alarm."
+    )
+    figure("policies.png", "Weekly recall at each model's own threshold.")
+    st.dataframe(b["policies"], hide_index=True, width="stretch")
+    st.caption(
+        "A false-positive rate is only meaningful with enough benign rows behind it: "
+        "check `benign_per_week`."
+    )
+
+
+def main() -> None:
+    st.set_page_config(page_title="PhishShift", layout="wide")
+    st.title("PhishShift: is the phishing filter going stale?")
+    if not (DEMO / "meta.json").exists():
+        st.error(f"No demo bundle in {DEMO}. Run `make freeze` first.")
+        return
+    b = load(str(DEMO))
+    prov = b["meta"]["provenance"]
+    if prov.get("status") != "final":
+        st.warning(
+            f"Provisional: benign data from `{prov.get('source')}` "
+            f"({prov.get('n_crawls')} of {prov.get('n_crawls_window')} crawls). These numbers are "
+            "not findings.",
+            icon="⚠️",
+        )
+    tabs = st.tabs(
+        ["Overview", "Real timeline", "Planted attacks", "Explanations", "Labeling and retraining"]
+    )
+    for tab, fn in zip(tabs, (overview, timeline, planted, explanations, labeling), strict=True):
+        with tab:
+            fn(b)
+    st.caption(f"Code commit {b['meta']['commit'][:12]}; bundle checksums in manifest.json.")
+
+
+main()

@@ -1,0 +1,117 @@
+{
+  "created_utc": "2026-12-01T02:37:27Z",
+  "commit": "ac30cb8f82647bfe3ccf9d3b987bdbcadf789f95-dirty",
+  "benign_status": "provisional",
+  "benign_source": "feasibility",
+  "frozen": false,
+  "files": [
+    {
+      "path": "reports/demo/hypotheses.csv",
+      "sha256": "ddbed1ec384641f9389072b5b2c5039b1866fc970fc076999d97c63b15bbb24f",
+      "bytes": 3187,
+      "inputs": [
+        {
+          "path": "data/processed/results/hypothesis_report.parquet",
+          "sha256": "f1ee75581e8e3fc11224d8e0293618c32ed644c15f796eb5c1926a49bfd8f142",
+          "bytes": 6240
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/timeline.csv",
+      "sha256": "43225f25ab1ddd6d37a9c2606732fe83f337ec0241a1afbf4db972eb12174caf",
+      "bytes": 11998,
+      "inputs": []
+    },
+    {
+      "path": "reports/demo/h2.csv",
+      "sha256": "74f29078c8cecc8b5ab90988500885d8ebeb6077e2b84e6535c89e746da7c4e2",
+      "bytes": 994,
+      "inputs": []
+    },
+    {
+      "path": "reports/demo/power.csv",
+      "sha256": "92024eddd4f9bc37e97e6c0f736eb53257d36d5a043c41883125671f0f0c6df5",
+      "bytes": 3017,
+      "inputs": []
+    },
+    {
+      "path": "reports/demo/themes.csv",
+      "sha256": "7488769134618f5e8f102e651fe2e318223a0fc0bd5a517671ff25016b7c1216",
+      "bytes": 9521,
+      "inputs": []
+    },
+    {
+      "path": "reports/demo/policies.csv",
+      "sha256": "bc11c01ecef95f2abb1217a0075cbdf8475689c174738da3bd91b4c7eed9130d",
+      "bytes": 430,
+      "inputs": []
+    },
+    {
+      "path": "reports/demo/figures/decay_curve.png",
+      "sha256": "6e293e59f959b42cd71e763a28c6ebeb2b256942b3cb5b57300dfefb45d79a7e",
+      "bytes": 169681,
+      "inputs": [
+        {
+          "path": "reports/figures/decay_curve.png",
+          "sha256": "6e293e59f959b42cd71e763a28c6ebeb2b256942b3cb5b57300dfefb45d79a7e",
+          "bytes": 169681
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/figures/power_by_rate.png",
+      "sha256": "f9bfde04a4c955e22c5eef0a6812456a1169557af6cfb950f02deff144846fe7",
+      "bytes": 135993,
+      "inputs": [
+        {
+          "path": "reports/figures/power_by_rate.png",
+          "sha256": "f9bfde04a4c955e22c5eef0a6812456a1169557af6cfb950f02deff144846fe7",
+          "bytes": 135993
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/figures/real_drift_timeline.png",
+      "sha256": "722091e87df00e1de03bf557b5cc4ac2350ab12fd144b6cf818c2da120d32749",
+      "bytes": 132970,
+      "inputs": [
+        {
+          "path": "reports/figures/real_drift_timeline.png",
+          "sha256": "722091e87df00e1de03bf557b5cc4ac2350ab12fd144b6cf818c2da120d32749",
+          "bytes": 132970
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/figures/h2_delays.png",
+      "sha256": "f85ceec1cbc4baded024467bb6db28367d039172abe7761dc35c4976a31b0e30",
+      "bytes": 69765,
+      "inputs": [
+        {
+          "path": "reports/figures/h2_delays.png",
+          "sha256": "f85ceec1cbc4baded024467bb6db28367d039172abe7761dc35c4976a31b0e30",
+          "bytes": 69765
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/figures/policies.png",
+      "sha256": "ceb7f23a381c495309d98d0b3e90d26003e934bf67ac0b89407aa7e3a84548cc",
+      "bytes": 179765,
+      "inputs": [
+        {
+          "path": "reports/figures/policies.png",
+          "sha256": "ceb7f23a381c495309d98d0b3e90d26003e934bf67ac0b89407aa7e3a84548cc",
+          "bytes": 179765
+        }
+      ]
+    },
+    {
+      "path": "reports/demo/meta.json",
+      "sha256": "b9627679ac7ed5a9ced338bd3193e07eb491484031beca6a77e1eb610f71d227",
+      "bytes": 756,
+      "inputs": []
+    }
+  ]
+}
