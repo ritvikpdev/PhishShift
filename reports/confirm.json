@@ -1,0 +1,238 @@
+{
+  "confirm": {
+    "provenance": {
+      "source": "feasibility",
+      "status": "provisional",
+      "crawls": [
+        "CC-MAIN-2024-42",
+        "CC-MAIN-2024-46"
+      ],
+      "n_crawls": 2,
+      "n_crawls_window": 26,
+      "planned_missing": [
+        "CC-MAIN-2025-05",
+        "CC-MAIN-2025-18",
+        "CC-MAIN-2025-30",
+        "CC-MAIN-2025-43",
+        "CC-MAIN-2026-08",
+        "CC-MAIN-2026-21",
+        "CC-MAIN-2026-34",
+        "CC-MAIN-2026-47"
+      ],
+      "midpoint_span": [
+        "2024-10-09",
+        "2024-11-08"
+      ],
+      "urls": 3805,
+      "domains": 107,
+      "eval_urls": 2365,
+      "train_urls": 1440
+    },
+    "best_baseline": "baseline:b3",
+    "families": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "confirm": [
+      {
+        "run": "stationary dev logreg 5%",
+        "baseline": "baseline:b3",
+        "mean": 1.0,
+        "ci_lo": -0.03333333333333333,
+        "ci_hi": 2.3666666666666667,
+        "p": 0.08,
+        "n_pairs": 30,
+        "lf_better": false
+      },
+      {
+        "run": "stationary realistic hgb 10%",
+        "baseline": "baseline:b3",
+        "mean": -1.4333333333333333,
+        "ci_lo": -2.8874999999999997,
+        "ci_hi": -0.2,
+        "p": 0.002,
+        "n_pairs": 30,
+        "lf_better": false
+      },
+      {
+        "run": "chronological realistic logreg 10%",
+        "baseline": "baseline:b3",
+        "mean": 0.5666666666666667,
+        "ci_lo": -0.7,
+        "ci_hi": 2.484166666666666,
+        "p": 0.716,
+        "n_pairs": 30,
+        "lf_better": false
+      }
+    ],
+    "thresholds": [
+      {
+        "mode": "dev",
+        "model": "logreg",
+        "detector": "LF",
+        "threshold": 5.46875,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 0.5,
+        "run": "stationary dev logreg 5%",
+        "source": "own null runs",
+        "rule": NaN,
+        "benign_status": NaN
+      },
+      {
+        "mode": "dev",
+        "model": "logreg",
+        "detector": "baseline:b3",
+        "threshold": 10.65625,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 0.4,
+        "run": "stationary dev logreg 5%",
+        "source": "own null runs",
+        "rule": NaN,
+        "benign_status": NaN
+      },
+      {
+        "mode": "realistic",
+        "model": "hgb",
+        "detector": "LF",
+        "threshold": 2.5703125,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 0.7,
+        "run": "stationary realistic hgb 10%",
+        "source": "own null runs",
+        "rule": NaN,
+        "benign_status": NaN
+      },
+      {
+        "mode": "realistic",
+        "model": "hgb",
+        "detector": "baseline:b3",
+        "threshold": 1.6171875,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 1.3,
+        "run": "stationary realistic hgb 10%",
+        "source": "own null runs",
+        "rule": NaN,
+        "benign_status": NaN
+      },
+      {
+        "mode": "realistic",
+        "model": "logreg",
+        "detector": "LF",
+        "threshold": 1.5078125,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 1.8,
+        "run": "chronological realistic logreg 10%",
+        "source": "step 9",
+        "rule": "cusum",
+        "benign_status": "provisional"
+      },
+      {
+        "mode": "realistic",
+        "model": "logreg",
+        "detector": "baseline:b3",
+        "threshold": 2.2734375,
+        "null_alarms_per_26w_calib": 1.0,
+        "null_alarms_per_26w_check": 1.0,
+        "run": "chronological realistic logreg 10%",
+        "source": "step 9",
+        "rule": "cusum",
+        "benign_status": "provisional"
+      }
+    ]
+  },
+  "replication": {
+    "provenance": {
+      "source": "feasibility",
+      "status": "provisional",
+      "crawls": [
+        "CC-MAIN-2024-42",
+        "CC-MAIN-2024-46"
+      ],
+      "n_crawls": 2,
+      "n_crawls_window": 26,
+      "planned_missing": [
+        "CC-MAIN-2025-05",
+        "CC-MAIN-2025-18",
+        "CC-MAIN-2025-30",
+        "CC-MAIN-2025-43",
+        "CC-MAIN-2026-08",
+        "CC-MAIN-2026-21",
+        "CC-MAIN-2026-34",
+        "CC-MAIN-2026-47"
+      ],
+      "midpoint_span": [
+        "2024-10-09",
+        "2024-11-08"
+      ],
+      "urls": 3805,
+      "domains": 107,
+      "eval_urls": 2365,
+      "train_urls": 1440
+    },
+    "weeks": 41,
+    "first_week": 202451,
+    "last_week": 202634,
+    "phishing_urls": 4100,
+    "monitored_weeks": 21,
+    "h1": {
+      "r_val": 0.7912087912087912,
+      "recall_last": 0.7423076923076923,
+      "value": 0.04890109890109884,
+      "ci_lo": -0.033512928981587115,
+      "ci_hi": 0.12685853319317061,
+      "supported": false,
+      "n_val_phish": 182,
+      "n_last_phish": 1300
+    }
+  },
+  "sensitivity": {
+    "provenance": {
+      "source": "feasibility",
+      "status": "provisional",
+      "crawls": [
+        "CC-MAIN-2024-42",
+        "CC-MAIN-2024-46"
+      ],
+      "n_crawls": 2,
+      "n_crawls_window": 26,
+      "planned_missing": [
+        "CC-MAIN-2025-05",
+        "CC-MAIN-2025-18",
+        "CC-MAIN-2025-30",
+        "CC-MAIN-2025-43",
+        "CC-MAIN-2026-08",
+        "CC-MAIN-2026-21",
+        "CC-MAIN-2026-34",
+        "CC-MAIN-2026-47"
+      ],
+      "midpoint_span": [
+        "2024-10-09",
+        "2024-11-08"
+      ],
+      "urls": 3805,
+      "domains": 107,
+      "eval_urls": 2365,
+      "train_urls": 1440
+    },
+    "h1": {
+      "huggingface": {
+        "r_val": 0.9248554913294798,
+        "recall_last": 0.9176923076923077,
+        "value": 0.007163183637172055,
+        "ci_lo": -0.03401204852057404,
+        "ci_hi": 0.04886112397172435,
+        "supported": false,
+        "n_val_phish": 173,
+        "n_last_phish": 1300,
+        "fpr_median": 0.022146507666098807,
+        "benign_pool": 383977
+      },
+      "uci": {
+        "skipped": "0 of 134,849 benign URLs are in scope (all root-only)"
+      }
+    }
+  }
+}

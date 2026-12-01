@@ -66,6 +66,171 @@ def holm(pvalues: pd.Series) -> pd.Series:
     return adj.reindex(pvalues.index)
 
 
+def _status(f: dict) -> str:
+    p = f.get("provenance", {})
+    return p.get("status", f.get("benign_status", "unknown"))
+
+
 def hypothesis_report(results_dir) -> pd.DataFrame:
-    """H1-H4 rows from the result files present in `results_dir` (statistic, CI, supported)."""
-    raise NotImplementedError("assembled in step 14; H1 and H2 rows come from their steps")
+    """H1-H4 rows from the hypothesis files present in `results_dir` (statistic, CI, supported).
+
+    Reads hypothesis_h1 (step 6), hypothesis_h2 (10), hypothesis_h3 (11), hypothesis_h4_themes (12),
+    hypothesis_h4_budget (13) and, when present, the step 14 files hypothesis_h1_replication,
+    hypothesis_h1_sensitivity and hypothesis_h2_confirm. Columns: hypothesis, statistic, value,
+    ci_lo, ci_hi, supported, notes (notes carry the benign status: provisional rows are not
+    findings).
+    """
+    import json
+    from pathlib import Path
+
+    d = Path(results_dir)
+
+    def load(name: str) -> dict | None:
+        f = d / f"{name}.json"
+        return json.loads(f.read_text()) if f.exists() else None
+
+    nan = float("nan")
+    rows = []
+
+    def add(h, stat, value, lo, hi, ok, note, f):
+        rows.append(
+            {
+                "hypothesis": h,
+                "statistic": stat,
+                "value": float(value) if value is not None else nan,
+                "ci_lo": float(lo) if lo is not None else nan,
+                "ci_hi": float(hi) if hi is not None else nan,
+                "supported": bool(ok),
+                "notes": f"{_status(f)}; {note}" if note else _status(f),
+            }
+        )
+
+    if f := load("hypothesis_h1"):
+        p = f["h1"][f["primary"]]
+        add(
+            "H1",
+            "validation recall minus last-13-week recall",
+            p["value"],
+            p["ci_lo"],
+            p["ci_hi"],
+            p["supported"],
+            f"primary run {f['primary']}",
+            f,
+        )
+    if f := load("hypothesis_h1_replication"):
+        p = f["h1"]
+        add(
+            "H1 (replication)",
+            "same, Phishing.Database usable weeks",
+            p["value"],
+            p["ci_lo"],
+            p["ci_hi"],
+            p["supported"],
+            f"{f['weeks']} usable weeks",
+            f,
+        )
+    if f := load("hypothesis_h1_sensitivity"):
+        for name, p in f["h1"].items():
+            if "skipped" in p:
+                add(
+                    f"H1 (sensitivity: {name} benign)",
+                    "same, static-set benign",
+                    None,
+                    None,
+                    None,
+                    False,
+                    f"skipped: {p['skipped']}",
+                    f,
+                )
+                continue
+            add(
+                f"H1 (sensitivity: {name} benign)",
+                "same, static-set benign",
+                p["value"],
+                p["ci_lo"],
+                p["ci_hi"],
+                p["supported"],
+                "",
+                f,
+            )
+    if f := load("hypothesis_h2"):
+        for r in f["h2"]:
+            add(
+                "H2",
+                f"{r['baseline']} minus LF censored delay (weeks)",
+                r["mean"],
+                r["ci_lo"],
+                r["ci_hi"],
+                r["lf_better"],
+                f"Holm p {r['p_holm']:.3f}",
+                f,
+            )
+        add(
+            "H2 (all baselines)",
+            "LF faster than every baseline",
+            None,
+            None,
+            None,
+            f["h2_supported"],
+            f"{f['runs']} injected runs",
+            f,
+        )
+    if f := load("hypothesis_h2_confirm"):
+        for r in f["confirm"]:
+            add(
+                f"H2 (confirm: {r['run']})",
+                f"{r['baseline']} minus LF censored delay (weeks)",
+                r["mean"],
+                r["ci_lo"],
+                r["ci_hi"],
+                r["lf_better"],
+                f"{r['n_pairs']} pairs",
+                f,
+            )
+    if f := load("hypothesis_h3"):
+        r = f["fused_vs_lf_slow"]
+        add(
+            "H3",
+            "LF minus FUSED censored delay on slow drift (weeks)",
+            r["mean"],
+            r["ci_lo"],
+            r["ci_hi"],
+            f["h3_supported"],
+            f"checks {f['checks']}",
+            f,
+        )
+    if f := load("hypothesis_h4_themes"):
+        add(
+            "H4 (themes)",
+            "share of step runs (rate >= 10%) whose family a theme recovers",
+            f["recovery_all"],
+            None,
+            None,
+            f["h4_themes_supported"],
+            f"target {f['target']}; {f['runs']} runs",
+            f,
+        )
+    if f := load("hypothesis_h4_budget"):
+        for r in f["h4_budget"]:
+            add(
+                "H4 (budget)",
+                f"{r['targeted']} minus {r['versus']} recall recovered",
+                r["mean"],
+                r["ci_lo"],
+                r["ci_hi"],
+                r["ci_lo"] > 0 if r["n_pairs"] else False,
+                f"{r['n_pairs']} pairs",
+                f,
+            )
+        add(
+            "H4 (budget, overall)",
+            "novelty or pattern beats random and uncertainty",
+            None,
+            None,
+            None,
+            f["h4_budget_supported"],
+            f"undefined runs {f['undefined']}",
+            f,
+        )
+    cols = ["hypothesis", "statistic", "value", "ci_lo", "ci_hi", "supported", "notes"]
+    return pd.DataFrame(rows, columns=cols)

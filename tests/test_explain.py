@@ -50,3 +50,13 @@ def test_end_to_end_emerging_theme():
     sig = explain.significant_patterns(ep, 0.05)
     themes = explain.group_themes(sig, now, 0.5, 3)
     assert any("KW=login" in t for t in themes["items"])
+
+
+def test_positional_weeks_maps_iso_keys_in_order():
+    import pandas as pd
+
+    from src import experiment
+
+    df = pd.DataFrame({"week_key": [202552, 202601, 202552, 202603, 202610]})
+    out = experiment.positional_weeks(df, [202552, 202601, 202603])
+    assert out["synthetic_week"].tolist() == [1, 2, 1, 3]  # 202610 is not a listed week

@@ -19,7 +19,7 @@ the earlier draft and why.
 - [x] 11 Canary and FUSED tier, stress grid (H3)
 - [x] 12 Explanation (H4 part 1)
 - [x] 13 Action: labeling budget, policies (H4 part 2)
-- [ ] 14 Confirmation, replication, sensitivity
+- [x] 14 Confirmation, replication, sensitivity
 - [ ] 15 Optional registry enrichment
 - [ ] 16 Results freeze and demo
 - [ ] 17 Reproducibility pass
@@ -182,6 +182,22 @@ the earlier draft and why.
   models: URLs unseen by any, benign domains unseen by any non-oracle model (the oracle labels a
   whole week, nearly every eval domain, so it stays an upper bound). Helpers receive two starter
   files: crawl 1's URLs and panel.parquet (so the panel check compares against this Mac's).
+- 2026-12-01 step 14: `make confirm` (confirm grid 10 min; replication and sensitivity 30 s;
+  `reports/confirm.md`, `reports/hypotheses.md`). Best core baseline: B3. Confirm (provisional;
+  baseline minus LF censored delay, family-cluster CI): stationary dev logreg 5% +1.00 (-0.03 to
+  2.37); stationary realistic HGB 10% -1.43 (-2.89 to -0.20, B3 faster); chronological realistic
+  logreg 10% +0.57 (-0.70 to 2.48); none supports H2 against B3, as in the core grid. Stationary
+  runs calibrate their own thresholds on null runs (`experiment.null_thresholds`); the chronological
+  run injects into the real stream with the family removed, on positional weeks
+  (`experiment.setup_from_streams`, `positional_weeks`), with step 9 thresholds (LF null check rate
+  1.8 per 26 weeks, above the cap of 1). Replication on Phishing.Database: 41 usable weeks (202451
+  to 202634), 100 URLs a week (campaigns from the sample; usable weeks taken in order, gaps
+  skipped): H1 0.049 (-0.034 to 0.127), not supported; lead time: B1 to B3 correlate with the
+  recall drop at lag 0 (rho 0.56 to 0.63, p < 0.02), LF does not (best rho 0.11). Sensitivity: H1
+  with HuggingFace benign 0.007 (-0.034 to 0.049), not supported; UCI skipped: all 134,849 UCI
+  benign URLs are root-only, outside the path-bearing scope. `evaluate.hypothesis_report` assembles
+  H1 to H4 from the hypothesis files (steps 6 and 12 now write hypothesis_h1 and
+  hypothesis_h4_themes). `--reuse-confirm` reruns replication and sensitivity only.
 
 ---
 
@@ -716,6 +732,9 @@ explain_context(setup, donors, cfg) -> dict   # anchor-slice transactions, famil
 explain_alarm(setup, cache, injected, alarm_week, ctx, cfg) -> tuple[dict, list[str]]   # themes, recovery
 slice_context(setup, cfg) -> dict   # anchor-slice transactions (any background)
 alarm_themes(setup, cache, stream, alarm_week, ctx, cfg) -> tuple   # slice rows, themes, patterns
+setup_from_streams(training, monitored, cfg, mode, kind, seed) -> tuple[Setup, DataFrame]   # any stream
+positional_weeks(df, weeks) -> DataFrame   # ISO week_key -> 1-based synthetic_week by position
+null_thresholds(con, cfg, mode, kind, detectors) -> DataFrame   # step 9 calibration, any (mode, model)
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
 paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p

@@ -84,3 +84,41 @@ def test_paired_diff_generic_value_and_empty():
         res, "rec", "strategy", "random", "pattern", ["family_id", "seed"], "family_id", 200, 0
     )
     assert e["n_pairs"] == 0 and np.isnan(e["mean"])
+
+
+def test_hypothesis_report_reads_present_files(tmp_path):
+    import json
+
+    prov = {"provenance": {"status": "provisional"}}
+    h1 = {"value": 0.1, "ci_lo": 0.05, "ci_hi": 0.15, "supported": True}
+    (tmp_path / "hypothesis_h1.json").write_text(
+        json.dumps(prov | {"primary": "realistic logreg", "h1": {"realistic logreg": h1}})
+    )
+    h2 = {
+        "baseline": "baseline:b1",
+        "mean": 2.0,
+        "ci_lo": 0.5,
+        "ci_hi": 3.0,
+        "p_holm": 0.01,
+        "lf_better": True,
+    }
+    (tmp_path / "hypothesis_h2.json").write_text(
+        json.dumps(prov | {"h2": [h2], "h2_supported": True, "runs": 240})
+    )
+    (tmp_path / "hypothesis_h4_themes.json").write_text(
+        json.dumps(
+            {
+                "benign_status": "provisional",
+                "recovery_all": 0.5,
+                "target": 0.8,
+                "runs": 90,
+                "h4_themes_supported": False,
+            }
+        )
+    )
+    rep = evaluate.hypothesis_report(tmp_path)
+    assert list(rep["hypothesis"]) == ["H1", "H2", "H2 (all baselines)", "H4 (themes)"]
+    assert rep["supported"].tolist() == [True, True, True, False]
+    assert rep["notes"].str.startswith("provisional").all()
+    assert rep.loc[0, "value"] == pytest.approx(0.1)
+    assert evaluate.hypothesis_report(tmp_path / "missing").empty

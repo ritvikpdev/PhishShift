@@ -406,6 +406,48 @@ rate rests on.
 
 ---
 
+## Step 14: Checking the results hold up, on other settings and another feed
+
+**What.** Three kinds of checks, then one table with every hypothesis:
+1. **Confirm runs:** the headline test (H2) again, but in other settings: a busier stream with more
+   phishing (1 in 6 instead of 1 in 101), a different kind of model (gradient-boosted trees instead
+   of logistic regression), and the real timeline instead of the shuffled background.
+2. **Replication:** H1 (does the filter decay?) and the lead-time test (does the watchdog's signal
+   move before recall drops?) on a second, independent phishing feed, Phishing.Database.
+3. **Sensitivity:** H1 again with normal links from the ready-made datasets (HuggingFace, UCI)
+   instead of Common Crawl.
+
+**Why.** A result that appears only in one setting may be luck or a quirk of that setting. If it
+shows up again with another model, mix and feed, it is more believable.
+
+**How.** Each confirm run plants 5 attack families, in steps and in slow ramps, 3 times each, and
+compares LF with the best ordinary detector from step 10 (B3, a model-aware feature drift check).
+Every detector again gets the same false-alarm budget, calibrated on that setting's own quiet runs.
+In the real timeline, the planted family is first removed from the real traffic. For the
+replication, we take 100 links a week from Phishing.Database's 41 usable weeks and train a fresh
+filter on its first 8 weeks.
+
+*Provisional results:* LF was not faster than B3 in any confirm run (dev mode +1.0 weeks, CI just
+below 0; trees: B3 faster by 1.4 weeks; real timeline +0.6 weeks, wide CI), matching step 10, where
+B3 was the one baseline LF did not beat. On Phishing.Database the filter's recall fell by 0.05,
+but the interval includes 0, so H1 does not replicate there yet; the simple baselines B1 to B3 moved
+together with the recall drop (in the same week), while LF did not. With HuggingFace normal links,
+H1 shows no decay (0.007). UCI could not be used at all: every one of its normal links is a bare
+website address with no page, which our scope excludes.
+
+> **Terms.** *Confirm run*: the headline test repeated in another setting. *Replication*: the same
+> test on independent data. *Sensitivity*: the same test with one ingredient swapped. *Hypothesis
+> report*: one table with each hypothesis, its number, interval and verdict.
+
+**Decisions.** Settings with their own null runs get their own thresholds; the real-timeline run
+uses the thresholds of step 9 (on which LF's quiet-run false-alarm rate is 1.8 per 26 weeks, above
+the limit of 1; to re-check on the full data). UCI is reported as skipped, not forced in.
+
+**Key note:** on the stand-in data, B3 is the detector to beat; the final rerun decides whether that
+holds.
+
+---
+
 ## Side task: splitting the download over three computers
 
 **What.** The remaining Common Crawl download is split into three parts, each run by a different
@@ -433,9 +475,7 @@ speed-up.
 
 ## Coming next
 
-- **Step 14:** confirmation runs (other model, other mode, real timeline), replication on the second
-  feed, side checks with the ready-made datasets.
 - **Steps 15-17:** optional extra data, final figures and demo, and a clean full rerun.
 - **Final run:** once the 9 planned crawls are in, switch to the real normal-link data and rerun
-  steps 4 to 13 (about 1.5 to 3 hours; step 13 trains on far more normal links then), then
+  steps 4 to 14 (about 2 to 3.5 hours; step 13 trains on far more normal links then), then
   report final numbers.

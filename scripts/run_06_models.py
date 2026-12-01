@@ -89,6 +89,7 @@ def main() -> None:
         figs.mkdir(parents=True, exist_ok=True)
         figure(weekly, figs / "decay_curve.png", prov["status"])
         facts = {"provenance": prov, "h1": h1, "primary": f"{RUNS[0][0]} {RUNS[0][1]}"}
+        (res / "hypothesis_h1.json").write_text(json.dumps(facts, indent=2, default=str) + "\n")
         out = repo_path("reports")
         (out / "decay.json").write_text(json.dumps(facts, indent=2, default=str) + "\n")
         (out / "decay.md").write_text(render(facts, weekly))

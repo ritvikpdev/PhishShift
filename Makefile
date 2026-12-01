@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost fetch-part fetch-status
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm fetch-part fetch-status
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -119,6 +119,12 @@ reports/action.md: $(ACTION_SRC) reports/action_cost.json | $(VENV)/.installed
 
 action-cost: reports/action_cost.json  ## Step 13: time one unit, project the full run
 action: reports/action.md  ## Step 13: budget experiments and policies (H4 part 2)
+
+# Step 14: confirm grid, replication, sensitivity, hypothesis report (H1 to H4)
+reports/confirm.md: scripts/run_14_confirm.py config.yaml src/experiment.py src/evaluate.py src/inject.py src/decay.py reports/stress.md reports/action.md | $(VENV)/.installed
+	$(PY) -m scripts.run_14_confirm
+
+confirm: reports/confirm.md  ## Step 14: confirm grid, replication, sensitivity, hypothesis report
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

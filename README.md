@@ -30,6 +30,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make grid` | Core injection grid: inject 10 families, compare detectors (H2) |
 | `make stress` | Canary + FUSED tier, stress grid: slow, mixed, benign shift (H3) |
 | `make explain` | Theme recovery summary (themes are mined inside `make grid`) |
+| `make confirm` | Step 14: confirm grid (3 runs), replication on Phishing.Database, static-set sensitivity, hypothesis report |
 | `make action-cost` / `make action` | Step 13: time one unit and project the run; then budget experiments and retraining policies (H4) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 | `make fetch-part PART=n` | One machine's share of the 9 planned crawls (3 machines on different networks) |
@@ -111,12 +112,12 @@ lists (never committed, especially to a public repository) and grows to several 
 | 11 | Canary and FUSED tier (H3) | Done (provisional numbers) | `make stress`: [report](reports/stress.md); stratified canary CI undercovers at 50 labels |
 | 12 | Explanation (H4) | Done (provisional numbers) | `make explain`: [report](reports/explain.md); theme recovery 53% (target 80%) |
 | 13 | Labeling budget and policies (H4) | Done (provisional numbers) | `make action`: [report](reports/action.md); recovery undefined in most runs (see deviations) |
-| 14 | Confirmation, replication, sensitivity | | |
+| 14 | Confirmation, replication, sensitivity | Done (provisional numbers) | `make confirm`: [report](reports/confirm.md), [all hypotheses](reports/hypotheses.md) |
 | 15 | Optional registry enrichment | | |
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 358 passing (about 17 s), including a contract test that every function in design section 5
+Tests: 365 passing (about 17 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
@@ -158,8 +159,13 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   real-alarm runs: the oracle retrain has *lower* recall than no retrain at its own threshold. The
   retrained models' FPR, and recall at a matched 1% FPR (reported alongside), cannot be measured on
   the stand-in pool: its 66 eval domains are nearly all seen through canary and budget labels.
-  Recorded, not tuned; revisit on the panel (about 1,400 eval domains). Policy retrains buy 200 random labels; alarm retrains
-  use the step 9 alarm weeks (detection is not re-simulated after a retrain).
+  Recorded, not tuned; revisit on the panel (about 1,400 eval domains). Policy retrains buy 200
+  random labels; alarm retrains use the step 9 alarm weeks (detection is not re-simulated after a
+  retrain).
+- **Step 14:** UCI's benign URLs are all root-only, so the UCI sensitivity run is skipped (out of
+  scope). Replication takes Phishing.Database's usable weeks in order (gaps skipped) and groups
+  campaigns within its 100-a-week sample. The chronological confirm run uses the step 9 thresholds,
+  whose LF null rate on check seeds is 1.8 per 26 weeks (above the cap; re-check on the panel).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
   offline suffix list.

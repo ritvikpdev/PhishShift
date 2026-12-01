@@ -235,3 +235,76 @@ def explain_alarm(
         else []
     )
     return record, examples
+
+
+def setup_from_streams(
+    training: pd.DataFrame, monitored: pd.DataFrame, cfg: dict, mode: str, kind: str, seed: int
+) -> tuple[Setup, pd.DataFrame]:
+    """A Setup from any pair of streams on a 1-based `synthetic_week` axis (chronological
+    confirm, replication): train on `training`, fit the reference on the first `train_weeks`
+    monitored weeks (unlabeled). Returns (setup, the later monitored weeks)."""
+    lay = cfg["layout"]
+    mon = monitored.drop(columns=["week_key"], errors="ignore")
+    anchor = drop_labels(mon[mon["synthetic_week"] <= lay["train_weeks"]]).reset_index(drop=True)
+    model = models.train(training, kind, cfg, seed)
+    rules = radar.fit_rules(training, cfg)
+    ref = radar.Reference.fit(anchor, model, rules, cfg, mode)
+    setup = Setup(
+        mode=mode,
+        kind=kind,
+        model=model,
+        ref=ref,
+        anchor=anchor,
+        anchor_x=radar.encode(ref, anchor["url"]),
+        n_train=lay["train_weeks"],
+        n_ref=lay["ref_weeks"],
+        training=training,
+    )
+    return setup, later_weeks(mon, setup)
+
+
+def positional_weeks(df: pd.DataFrame, weeks: list[int]) -> pd.DataFrame:
+    """Map ISO `week_key` to a 1-based `synthetic_week` by position in `weeks` (rows of other
+    weeks are dropped)."""
+    pos = {w: i + 1 for i, w in enumerate(weeks)}
+    out = df[df["week_key"].isin(pos)]
+    return out.assign(synthetic_week=out["week_key"].map(pos).astype("int64")).reset_index(
+        drop=True
+    )
+
+
+def null_thresholds(con, cfg: dict, mode: str, kind: str, detectors: list[str]) -> pd.DataFrame:
+    """Calibrate each detector's CUSUM threshold on the stationary null runs of (mode, kind)
+    (`detect.calib_seeds`, at most `max_false_alarms_per_26w`), checked on `detect.check_seeds`
+    (the step 9 rule for any mode and model). Columns: mode, model, detector, threshold,
+    null_alarms_per_26w_calib, null_alarms_per_26w_check."""
+    d = cfg["detect"]
+    setup = prepare(con, cfg, mode, kind, cfg["seed"])
+    seeds = d["calib_seeds"] + d["check_seeds"]
+    runs = {
+        s: later_weeks(build_stationary_run(con, mode, cfg, cfg["seed"], s)["monitored"], setup)
+        for s in seeds
+    }
+    cache = radar.UrlCache.build(setup.ref, pd.concat(runs.values(), ignore_index=True))
+    z = {s: z_of(setup, run_table(setup, cache, r)) for s, r in runs.items()}
+    rows = []
+    for det in detectors:
+        calib = [detect.detector_series(z[s], det) for s in d["calib_seeds"]]
+        check = [detect.detector_series(z[s], det) for s in d["check_seeds"]]
+        h = detect.calibrate_h(
+            calib, d["cusum_k"], d["max_false_alarms_per_26w"], "cusum", d["h_tol"]
+        )
+        rows.append(
+            {
+                "mode": mode,
+                "model": kind,
+                "detector": det,
+                "threshold": h,
+                "null_alarms_per_26w_calib": detect._alarm_rate(calib, d["cusum_k"], h, "cusum"),
+                "null_alarms_per_26w_check": detect._alarm_rate(check, d["cusum_k"], h, "cusum"),
+            }
+        )
+    log.info(
+        "null thresholds (%s, %s): %s", mode, kind, {r["detector"]: r["threshold"] for r in rows}
+    )
+    return pd.DataFrame(rows)

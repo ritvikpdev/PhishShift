@@ -61,6 +61,10 @@ def main() -> None:
             "target": e["recovery_target"],
             "h4_themes_supported": bool(rate_all >= e["recovery_target"]),
         }
+        res = repo_path(cfg["paths"]["results"])
+        (res / "hypothesis_h4_themes.json").write_text(
+            json.dumps(facts, indent=2, default=str) + "\n"
+        )
         out = repo_path("reports")
         (out / "explain.json").write_text(json.dumps(facts, indent=2, default=str) + "\n")
         verdict = "**met**" if facts["h4_themes_supported"] else "**not met**"
