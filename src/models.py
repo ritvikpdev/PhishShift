@@ -74,10 +74,15 @@ class TrainedModel:
 
 
 def _groups(df: pd.DataFrame) -> np.ndarray:
-    """Resampling groups: campaign for phishing, domain for benign."""
-    return np.where(
-        df["label"] == 1, "c" + df["campaign_key"].astype(str), "d" + df["domain_key"].astype(str)
-    )
+    """Resampling groups: campaign for phishing, domain for benign; a row without one (an analyst
+    label flipped to the other class) is its own group."""
+
+    def key(col: str, prefix: str) -> np.ndarray:
+        v = df[col].astype("object")
+        own = "u" + df["url_key"].astype(str)
+        return np.where(v.notna(), prefix + v.astype(str), own).astype(str)
+
+    return np.where(df["label"] == 1, key("campaign_key", "c"), key("domain_key", "d"))
 
 
 def _validation_mask(df: pd.DataFrame, frac: float, seed: int) -> np.ndarray:
@@ -106,8 +111,9 @@ def _estimator(kind: str, cfg: dict, seed: int) -> object:
 def train(df: pd.DataFrame, kind: str, cfg: dict, seed: int) -> TrainedModel:
     """Fit `kind` (logreg | hgb) on labeled rows: url, label, campaign_key, domain_key, url_key.
 
-    Validation holds out campaigns and benign domains; isotonic calibration and the fixed threshold
-    (score at `model.fpr` on validation benign) come from it.
+    An optional `sample_weight` column weights the fitting rows (design 4.7: rows matching an
+    active theme). Validation holds out campaigns and benign domains; isotonic calibration and the
+    fixed threshold (score at `model.fpr` on validation benign) come from it.
     """
     m = cfg["model"]
     val = _validation_mask(df, m["val_fraction"], seed)
@@ -115,7 +121,10 @@ def train(df: pd.DataFrame, kind: str, cfg: dict, seed: int) -> TrainedModel:
     if fit_df["label"].nunique() < 2 or val_df["label"].nunique() < 2:
         raise ValueError("training and validation parts both need phishing and benign rows")
     pipe = FeaturePipe(kind, cfg, seed).fit(fit_df)
-    est = _estimator(kind, cfg, seed).fit(pipe.transform(fit_df), fit_df["label"])
+    weight = fit_df["sample_weight"].to_numpy() if "sample_weight" in fit_df else None
+    est = _estimator(kind, cfg, seed).fit(
+        pipe.transform(fit_df), fit_df["label"], sample_weight=weight
+    )
     s_val = est.predict_proba(pipe.transform(val_df))[:, 1]
     calibrator = IsotonicRegression(out_of_bounds="clip").fit(s_val, val_df["label"])
     t = calibrate_threshold(s_val[val_df["label"].to_numpy() == 0], m["fpr"])

@@ -79,7 +79,9 @@ explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr
 action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,
          budget_label_weeks: 1, retrain_weeks: 8, eval_weeks: 4, seeds: [0, 1, 2], min_recovery_gap: 0.02,
          main: {n_families: 10, type: step, rate: 0.40, budget: 200, flip_rate: 0.0},
+         select_after_onset: 2,   # injection runs: labels chosen at onset + 2 weeks
          sensitivity: {n_families: 5, budgets: [100, 500], flip_rates: [0.10], label_delays: [2, 6]},
+         policy: {strategy: random, budget: 200, every_weeks: 4},   # labels bought per policy retrain
          max_projected_hours: 24}
 inject:
   global_k: 15

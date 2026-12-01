@@ -69,3 +69,28 @@ def test_logreg_uses_engineered_and_text_features(tmp_path):
     assert x.shape[1] == len(ENGINEERED) + len(m.pipe.vec.char.vocabulary_) + len(
         m.pipe.vec.tok.vocabulary_
     )
+
+
+def test_sample_weight_column_changes_the_fit(tmp_path):
+    cfg = small_cfg(tmp_path)
+    df = _training()
+    plain = models.train(df, "logreg", cfg, seed=0)
+    heavy = models.train(
+        df.assign(sample_weight=np.where(df.label == 1, 5.0, 1.0)), "logreg", cfg, seed=0
+    )
+    assert (
+        models.score(heavy, df)[df.label == 1].mean()
+        > models.score(plain, df)[df.label == 1].mean()
+    )
+
+
+def test_groups_handle_rows_flipped_to_the_other_class():
+    df = pd.DataFrame(
+        {
+            "label": [1, 1, 0, 0],
+            "campaign_key": pd.array([7, pd.NA, pd.NA, pd.NA], dtype="Int64"),
+            "domain_key": pd.array([pd.NA, pd.NA, 3, pd.NA], dtype="Int64"),
+            "url_key": [10, 11, 12, 13],
+        }
+    )
+    assert list(models._groups(df)) == ["c7", "u11", "d3", "u13"]

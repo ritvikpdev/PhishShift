@@ -1,0 +1,124 @@
+{
+  "provenance": {
+    "source": "feasibility",
+    "status": "provisional",
+    "crawls": [
+      "CC-MAIN-2024-42",
+      "CC-MAIN-2024-46"
+    ],
+    "n_crawls": 2,
+    "n_crawls_window": 26,
+    "planned_missing": [
+      "CC-MAIN-2025-05",
+      "CC-MAIN-2025-18",
+      "CC-MAIN-2025-30",
+      "CC-MAIN-2025-43",
+      "CC-MAIN-2026-08",
+      "CC-MAIN-2026-21",
+      "CC-MAIN-2026-34",
+      "CC-MAIN-2026-47"
+    ],
+    "midpoint_span": [
+      "2024-10-09",
+      "2024-11-08"
+    ],
+    "urls": 3805,
+    "domains": 107,
+    "eval_urls": 2365,
+    "train_urls": 1440
+  },
+  "h4_budget_supported": false,
+  "h4_budget": [
+    {
+      "targeted": "novelty",
+      "versus": "random",
+      "mean": -0.5813069537119374,
+      "ci_lo": -0.8125544899738466,
+      "ci_hi": -0.11881188118811892,
+      "p": 0.002,
+      "n_pairs": 3
+    },
+    {
+      "targeted": "novelty",
+      "versus": "uncertainty",
+      "mean": 1.2360843756563964,
+      "ci_lo": 0.8712871287128714,
+      "ci_hi": 1.4184829991281587,
+      "p": 0.002,
+      "n_pairs": 3
+    },
+    {
+      "targeted": "pattern",
+      "versus": "random",
+      "mean": -0.5904972362973013,
+      "ci_lo": -0.6926765475152585,
+      "ci_hi": -0.3861386138613868,
+      "p": 0.002,
+      "n_pairs": 3
+    },
+    {
+      "targeted": "pattern",
+      "versus": "uncertainty",
+      "mean": 1.2268940930710321,
+      "ci_lo": 0.6039603960396035,
+      "ci_hi": 1.5383609415867465,
+      "p": 0.002,
+      "n_pairs": 3
+    }
+  ],
+  "runs": 735,
+  "undefined": {
+    "chronological main": 205,
+    "stationary budget": 130,
+    "stationary delay": 125,
+    "stationary flip": 65,
+    "stationary main": 135
+  },
+  "policies": [
+    {
+      "policy": "static",
+      "recall_mean": 0.8994252873563219,
+      "recall_min": 0.76,
+      "fpr_mean": 0.21209540034071553,
+      "retrains": 0,
+      "labels_budget": 0,
+      "labels_canary": 0
+    },
+    {
+      "policy": "weekly",
+      "recall_mean": 0.7506896551724138,
+      "recall_min": 0.34,
+      "fpr_mean": 0.013565891472868215,
+      "retrains": 87,
+      "labels_budget": 17400,
+      "labels_canary": 5450
+    },
+    {
+      "policy": "every_4_weeks",
+      "recall_mean": 0.7504597701149426,
+      "recall_min": 0.54,
+      "fpr_mean": 0.007662835249042145,
+      "retrains": 22,
+      "labels_budget": 4400,
+      "labels_canary": 5450
+    },
+    {
+      "policy": "alarm",
+      "recall_mean": 0.6877011494252874,
+      "recall_min": 0.28,
+      "fpr_mean": 0.014627268989014862,
+      "retrains": 14,
+      "labels_budget": 2800,
+      "labels_canary": 5450
+    }
+  ],
+  "cost": {
+    "unit_main_s": 15.69751987500058,
+    "unit_sensitivity_s": 32.04873537499225,
+    "chrono_world_s": 9.705300916990382,
+    "chrono_alarm_s": 6.947081750011421,
+    "lf_alarms": 14,
+    "projected_hours": 0.10354646840677253,
+    "max_projected_hours": 24
+  }
+}

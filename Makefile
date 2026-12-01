@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain fetch-part fetch-status
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost fetch-part fetch-status
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -108,6 +108,17 @@ reports/explain.md: scripts/run_12_explain.py config.yaml reports/injection_core
 	$(PY) -m scripts.run_12_explain
 
 explain: reports/explain.md  ## Step 12: theme recovery (H4 part 1)
+
+# Step 13: labeling budget and retraining policies (H4 part 2); the cost check runs first
+ACTION_SRC := scripts/run_13_action.py config.yaml src/policy.py src/models.py src/canary.py src/experiment.py src/streams.py
+reports/action_cost.json: $(ACTION_SRC) reports/explain.md | $(VENV)/.installed
+	$(PY) -m scripts.run_13_action --cost
+
+reports/action.md: $(ACTION_SRC) reports/action_cost.json | $(VENV)/.installed
+	$(PY) -m scripts.run_13_action
+
+action-cost: reports/action_cost.json  ## Step 13: time one unit, project the full run
+action: reports/action.md  ## Step 13: budget experiments and policies (H4 part 2)
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

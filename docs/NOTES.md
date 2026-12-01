@@ -360,6 +360,48 @@ fake "roblox" links was isolated with 100% precision but its typical features we
 
 ---
 
+## Step 13: Choosing what to label, and when to retrain (H4, part 2)
+
+**What.** After an alarm, the watchdog picks a small number of links (200) for a person to check,
+and the filter is retrained with those answers. We compare five ways of picking: at random, the
+links the filter is least sure about ("uncertainty"), the newest-looking links ("novelty"), links
+matching the alarm's themes ("pattern"), and a mix. We also compare four retraining schedules:
+never, every week, every 4 weeks, and only after an alarm.
+
+**Why.** Labels cost people's time. H4 says smart picking should fix the filter faster than random
+picking for the same number of labels.
+
+**How.** We plant an attack (40% of the week's phishing from one family), pick 200 links two weeks
+after it starts, and the answers arrive a week later. The filter is retrained on the last 8 weeks
+whose labels have arrived (labels come 4 weeks late), plus the weekly sample of step 11, plus the
+200 new answers; links that match the alarm's theme count double. We then measure how much of the
+lost recall comes back, compared with an "everything labeled" best case. We also test fewer or
+more labels (100, 500), a careless checker who gets 1 in 10 answers wrong, and labels arriving 2
+or 6 weeks late. The same is done at each real alarm on the real timeline.
+
+*Provisional result:* the test could not answer the question on the stand-in data. In 90% of runs
+the best case was not better than doing nothing, so "how much came back" is undefined. Two
+reasons: the filter already caught 94% of the planted attack, and every retrain also learns what
+the normal websites it is tested on look like, which cuts its false alarms from 21% to about 1%
+but also makes it stricter, so it catches fewer phishing links. The schedules show the same
+trade-off: never retraining keeps recall at 0.90 but with 21% false alarms; retraining weekly gives
+0.75 recall at 1.4% false alarms. One clear pattern: a careless checker hurts the smart strategies
+much more than random picking (recall 0.61 for novelty vs 0.87 for random), because the smart
+strategies pick many normal-looking-but-new links, and wrong answers on those mislead the filter.
+
+> **Terms.** *Budget*: number of links a person checks. *Strategy*: how they are picked. *Oracle*
+> (best case): every link of that week labeled. *Recall recovered*: share of the gap between doing
+> nothing and the best case that a strategy closes. *Label delay*: weeks before an answer arrives.
+
+**Decisions.** Retraining schedules buy 200 random labels at each retrain. "Retrain after an alarm"
+uses the alarms of step 9 (we do not re-run the detector after each retrain). We record the
+undefined result instead of changing the rule after seeing it.
+
+**Key note:** with recall alone, a filter that raises many false alarms looks better than one that
+does not; compare strategies only together with their false-alarm rate.
+
+---
+
 ## Side task: splitting the download over three computers
 
 **What.** The remaining Common Crawl download is split into three parts, each run by a different
@@ -387,10 +429,9 @@ speed-up.
 
 ## Coming next
 
-- **Step 13 (H4):** test whether choosing links to label smartly beats choosing randomly, and
-  compare retraining schedules.
 - **Step 14:** confirmation runs (other model, other mode, real timeline), replication on the second
   feed, side checks with the ready-made datasets.
 - **Steps 15-17:** optional extra data, final figures and demo, and a clean full rerun.
 - **Final run:** once the 9 planned crawls are in, switch to the real normal-link data and rerun
-  steps 4 to 11 (about 80 minutes), then report final numbers.
+  steps 4 to 13 (about 1.5 to 3 hours; step 13 trains on far more normal links then), then
+  report final numbers.

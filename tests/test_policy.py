@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src import policy
+from src import models, policy
 
 
 def test_random_select_is_seeded_and_capped():
@@ -59,3 +59,108 @@ def test_simulated_analyst_flip_rate():
 def test_recall_recovered_guard():
     assert policy.recall_recovered(0.7, 0.5, 0.9, 0.02) == pytest.approx(0.5)
     assert policy.recall_recovered(0.7, 0.5, 0.51, 0.02) is None
+
+
+# --- step 13: retrain sets, budget experiments, policies -------------------------------------
+
+
+def test_theme_match_needs_every_item_of_some_pattern():
+    tx = [frozenset({"A", "B"}), frozenset({"A"}), frozenset({"C", "B"}), frozenset()]
+    hit = policy.theme_match(tx, [frozenset({"A", "B"}), frozenset({"C"})])
+    assert hit.tolist() == [True, False, True, False]
+    assert not policy.theme_match(tx, [frozenset({"Z"})]).any()
+    assert policy.theme_match([], [frozenset({"A"})]).size == 0
+
+
+def _world(tmp_path, weeks=16, n_p=30, n_b=150, inject_from=10):
+    """Weekly phishing and benign; from `inject_from` a third of phishing is a new family that
+    the first model has never seen."""
+    from tests.synth import phish_urls, small_cfg
+
+    cfg = small_cfg(tmp_path)
+    cfg["model"]["val_fraction"] = 0.25
+    rows = []
+    for t in range(weeks):  # loop over weeks
+        ph = phish_urls(n_p, seed=1, start=t * n_p)
+        n_new = n_p // 3 if t >= inject_from else 0
+        ph = [f"https://cdn{t}-{i}.web.app/pay/{t}{i}/doc.html" for i in range(n_new)] + ph[n_new:]
+        rows += [
+            {"url": u, "label": 1, "t": t, "is_injected": i < n_new, "campaign_key": t * 100 + i}
+            for i, u in enumerate(ph)
+        ]
+        rows += [
+            {
+                "url": f"https://www.site{i % 40}.com/news/article-{t}-{i}",
+                "label": 0,
+                "t": t,
+                "is_injected": False,
+                "campaign_key": -1,
+            }
+            for i in range(n_b)
+        ]
+    df = pd.DataFrame(rows)
+    df["url_key"] = np.arange(len(df))
+    df["domain_key"] = np.where(df["label"] == 0, df["url"].str.extract(r"site(\d+)")[0], -1)
+    df["domain_key"] = df["domain_key"].astype(int)
+    rng = np.random.default_rng(0)
+    stream = df.assign(score=rng.random(len(df)), novelty=rng.random(len(df)))
+    model = models.train(df[df["t"] < 4], "logreg", cfg, seed=0)
+    canary_rows = df.groupby("t").head(5)
+    w = policy.World(model, "logreg", stream, df, canary_rows)
+    return w, cfg
+
+
+def test_retrain_set_windows_by_label_delay(tmp_path):
+    w, cfg = _world(tmp_path)
+    cfg["action"].update(budget_label_weeks=1, retrain_weeks=3, theme_weight=2.0)
+    extra = w.stream[w.stream["t"] == 12].head(4).assign(label=1)  # analyst labels win
+    w.theme_keys = set(extra["url_key"][:2])
+    rows = policy.retrain_set(w, 12, 4, extra, cfg)
+    # labels chosen in 12 arrive in 13; with delay 4 the supply ends at week 9 (weeks 7 to 9)
+    sup_t = w.supply.set_index("url_key").loc[rows["url_key"], "t"]
+    assert set(sup_t) <= {7, 8, 9, 10, 11, 12}  # supply 7..9 + canary 10..12 + extra 12
+    assert rows["url_key"].is_unique
+    assert (rows.set_index("url_key").loc[extra["url_key"], "label"] == 1).all()
+    assert rows["sample_weight"].sum() == len(rows) + 2  # two theme matches at weight 2
+    later = policy.retrain_set(w, 12, 1, extra.iloc[:0], cfg)
+    assert w.supply.set_index("url_key").loc[later["url_key"], "t"].max() == 12
+
+
+def test_budget_experiment_rows_and_guard(tmp_path):
+    w, cfg = _world(tmp_path)
+    sets = [
+        {"strategy": s, "budget": 40, "flip_rate": 0.0, "delay_weeks": 4}
+        for s in ("random", "novelty")
+    ]
+    res = policy.budget_experiment(w, 11, sets, cfg, seed=0)
+    assert list(res["strategy"]) == ["random", "novelty"]
+    assert (res["labels_budget"] == 40).all()
+    assert (res["labels_total"] == res["labels_budget"] + res["labels_canary"]).all()
+    ok = res["recovery_defined"]
+    assert (res.loc[~ok, "recall_recovered"].isna()).all()
+    for c in ("recall_none", "recall_policy", "recall_oracle"):
+        assert res[c].between(0, 1).all()
+    # the deployed model never saw the new family; the oracle labels a week of it
+    assert res["injected_recall_oracle"].iloc[0] >= res["injected_recall_none"].iloc[0]
+
+
+def test_policy_schedule():
+    weeks = list(range(20, 30))
+    assert policy.policy_schedule("static", weeks, [], 4) == []
+    assert policy.policy_schedule("weekly", weeks, [], 4) == list(range(19, 29))
+    assert policy.policy_schedule("every_4_weeks", weeks, [], 4) == [19, 23, 27]
+    assert policy.policy_schedule("alarm", weeks, [5, 22, 29, 40], 4) == [22]
+    with pytest.raises(ValueError):
+        policy.policy_schedule("never", weeks, [], 4)
+
+
+def test_run_policy_counts_retrains_and_labels(tmp_path):
+    w, cfg = _world(tmp_path)
+    cfg["action"]["policy"].update(budget=20)
+    eval_weeks = list(range(10, 16))
+    static = policy.run_policy(w, "static", [], eval_weeks, cfg, 0)
+    assert static["retrains"].max() == 0 and (static["labels_canary"] == 0).all()
+    every = policy.run_policy(w, "every_4_weeks", [9, 13], eval_weeks, cfg, 0)
+    assert every.set_index("t")["retrains"].to_dict() == {10: 1, 11: 1, 12: 1, 13: 1, 14: 2, 15: 2}
+    assert every["labels_budget"].iloc[-1] == 40
+    assert every["recall_fixed"].between(0, 1).all()

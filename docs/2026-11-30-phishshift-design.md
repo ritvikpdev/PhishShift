@@ -18,7 +18,7 @@ the earlier draft and why.
 - [x] 10 Core injection grid (headline, H2)
 - [x] 11 Canary and FUSED tier, stress grid (H3)
 - [x] 12 Explanation (H4 part 1)
-- [ ] 13 Action: labeling budget, policies (H4 part 2)
+- [x] 13 Action: labeling budget, policies (H4 part 2)
 - [ ] 14 Confirmation, replication, sensitivity
 - [ ] 15 Optional registry enrichment
 - [ ] 16 Results freeze and demo
@@ -155,6 +155,25 @@ the earlier draft and why.
   same as one sequential fetch: later crawls only query domains found in the first crawl. Helper
   guide: docs/DOWNLOAD_HELPERS.md; results return through a private shared folder. runtime.py now
   runs on Windows (no `resource` module there).
+- 2026-12-01 step 13: `make action-cost` (64 s; projected 0.1 h on the stand-in pool, limit 24 h;
+  reproject on the panel) then `make action` (361 s; `reports/action.md`). Injection runs: 10
+  families x 3 seeds, step 40%, labels chosen at onset + 2, arrive 1 week later; retrain = last 8
+  labeled weeks of supply (delay-aware; stationary benign from the train group via
+  `streams.stationary_benign`) + canary labels (`canary.canary_labels`) + budget labels, theme
+  matches weighted 2.0 (`sample_weight` column in `models.train`). Sensitivity on 5 families;
+  chronological: every step 9 LF alarm (14) x 3 seeds; policies static / weekly / every 4 weeks /
+  alarm (alarm retrains at the step 9 alarm weeks; detection is not re-simulated after a retrain).
+  Decisions: policy retrains buy 200 random labels (`action.policy`); oracle = every candidate of
+  the selection week labeled; `recall_supply` (retrain without budget labels) reported alongside.
+  Provisional: H4 budget not supported, and not informative: recovery is undefined in 90% of
+  stationary and 98% of chronological main runs (735 runs). Finding: the oracle gap is negative
+  (oracle recall 0.79 vs no retrain 0.87) because (a) the deployed model already catches 94% of
+  the injected family and (b) every retrain sees eval-domain benign (canary) and cuts FPR on unseen
+  domains from 21% to about 1%, so recall at each model's own threshold falls. Policies: static
+  recall 0.90 at FPR 0.21; weekly 0.75 at 0.014; every 4 weeks 0.75 at 0.008; alarm 0.69 at 0.015.
+  10% analyst noise hurts targeted strategies most (novelty recall 0.61, random 0.87). Bug fixed:
+  validation groups of rows flipped to phishing (no campaign) are now the row itself. Recorded, not
+  tuned; revisit on the panel.
 
 ---
 
@@ -622,6 +641,7 @@ build_stream(con, week_key, mode, cfg, seed, view="monitored", phish_source="Ope
              benign_source="CommonCrawl") -> DataFrame                      # view: monitored | training
 build_stationary_run(con, mode, cfg, base_seed, seed, exclude_families=()) -> dict[str, DataFrame]
     # keys: training, monitored; column synthetic_week; layout from config
+stationary_benign(con, mode, cfg, seed, weeks, group="train") -> DataFrame   # retrain benign supply
 reuse_factor(stream) -> float
 risky_slice(df, scores, cutoff) -> tuple[DataFrame, DataFrame]
 novel_slice(df, novelty, cutoff) -> tuple[DataFrame, DataFrame];  drop_labels(df) -> DataFrame
@@ -665,6 +685,7 @@ sample_canary(df, scores, novelty, ref, n, stratified_share, oversample, seed) -
 canary_recall(sample, band_sizes, t, n_boot, seed) -> tuple[float, float, float]
 blind_spot_rate(sample) -> float                                   # C1
 coverage_check(n_rows, prevalence, n, cfg_canary, runs, seed) -> dict   # step 11 acceptance
+canary_labels(df, scores, novelty, ref, cfg_canary, seed, week_col) -> DataFrame   # labeled rows
 # src/detect.py
 fit_null(ref_signals: DataFrame) -> dict[str, tuple[float, float]]   # mean, sd of reference weeks
 zscores(sig, null) -> dict;  drift_score(z, signals) -> float;  lf_drift(drift_by_slice_ref) -> float
@@ -682,9 +703,12 @@ canary_table(setup, cache, later, cfg, seed, n_boot=0) -> DataFrame   # weekly C
 z_of(setup, table, canary_weeks=None) -> DataFrame   # null from the reference weeks; adds z_c1
 explain_context(setup, donors, cfg) -> dict   # anchor-slice transactions, family signature
 explain_alarm(setup, cache, injected, alarm_week, ctx, cfg) -> tuple[dict, list[str]]   # themes, recovery
+slice_context(setup, cfg) -> dict   # anchor-slice transactions (any background)
+alarm_themes(setup, cache, stream, alarm_week, ctx, cfg) -> tuple   # slice rows, themes, patterns
 # src/evaluate.py
 censored_delay(results, horizons) -> Series
 paired_delay_diff(results, detector_a, detector_b, cluster, n_boot, seed) -> dict   # mean, ci_lo, ci_hi, p
+paired_diff(results, value, by, a, b, key, cluster, n_boot, seed) -> dict   # mean of b - a, cluster CI
 holm(pvalues) -> Series;  hypothesis_report(results_dir) -> DataFrame   # H1 to H4: statistic, CI, supported
 # src/explain.py
 significant_patterns(ep, q) -> DataFrame;  group_themes(ep, tx_now, jaccard, examples) -> DataFrame
@@ -693,9 +717,13 @@ family_signature(tx_donors, tx_anchor, n_items) -> list[str]
 theme_recovered(themes, signature, injected_mask, min_precision) -> bool
 # src/policy.py
 select(candidates, strategy, budget, random_share, model, ref, themes, seed) -> Index
-simulate_labels(df, flip_rate, seed) -> DataFrame;  budget_experiment(alarm_week, cfg, seed) -> DataFrame
+simulate_labels(df, flip_rate, seed) -> DataFrame;  theme_match(tx, itemsets) -> ndarray
+World.__init__   # model, kind, stream, supply, canary, theme_keys on a positional week axis t
+retrain_set(world, select_t, delay, extra, cfg) -> DataFrame   # supply + canary + budget, weights
+budget_experiment(world, select_t, settings, cfg, seed) -> DataFrame   # vs none, supply, oracle
 recall_recovered(r_policy, r_none, r_oracle, min_gap) -> float | None
-run_policy(name, mode, cfg) -> DataFrame
+policy_schedule(name, weeks, alarm_weeks, every) -> list[int]   # selection weeks
+run_policy(world, name, select_weeks, eval_weeks, cfg, seed) -> DataFrame   # weekly recall, FPR
 # src/inject.py
 family_matrix(urls, cfg_features) -> csr_matrix   # L2-normalised hashed char TF-IDF
 global_families(phish, k, seed, cfg_features) -> Series
@@ -792,7 +820,9 @@ explain: {window_weeks: 4, min_support: 0.005, min_count: 20, min_growth: 5, fdr
 action: {strategies: [random, uncertainty, novelty, pattern, mixed], random_share: 0.2, theme_weight: 2.0,
          budget_label_weeks: 1, retrain_weeks: 8, eval_weeks: 4, seeds: [0, 1, 2], min_recovery_gap: 0.02,
          main: {n_families: 10, type: step, rate: 0.40, budget: 200, flip_rate: 0.0},
+         select_after_onset: 2,   # injection runs: labels chosen at onset + 2 weeks
          sensitivity: {n_families: 5, budgets: [100, 500], flip_rates: [0.10], label_delays: [2, 6]},
+         policy: {strategy: random, budget: 200, every_weeks: 4},   # labels bought per policy retrain
          max_projected_hours: 24}
 inject:
   global_k: 15

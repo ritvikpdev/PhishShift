@@ -244,13 +244,7 @@ def build_stationary_run(
     benign = con.execute(_BENIGN_ALL_SQL, ["CommonCrawl"]).df()
 
     def benign_for(group: str, weeks: list[int], s: int) -> pd.DataFrame:
-        pool = (
-            benign[benign["benign_group"] == group]
-            .drop(columns="benign_group")
-            .reset_index(drop=True)
-        )
-        drawn = _benign_weeks(pool, [bpw] * len(weeks), weeks, np.random.default_rng([s, 3]))
-        return drawn.rename(columns={"week": "synthetic_week"})
+        return _group_draw(benign, group, weeks, bpw, s)
 
     train_weeks = list(range(1, n_train + 1))
     later_weeks = list(range(n_train + 1, n_total + 1))
@@ -283,6 +277,33 @@ def build_stationary_run(
         "training": training.reset_index(drop=True),
         "monitored": monitored.reset_index(drop=True),
     }
+
+
+def _group_draw(
+    benign: pd.DataFrame, group: str, weeks: list[int], per_week: int, seed: int
+) -> pd.DataFrame:
+    """`per_week` benign rows of `group` for each synthetic week, cycled without replacement."""
+    pool = benign[benign["benign_group"] == group].drop(columns="benign_group")
+    drawn = _benign_weeks(
+        pool.reset_index(drop=True),
+        [per_week] * len(weeks),
+        weeks,
+        np.random.default_rng([seed, 3]),
+    )
+    return drawn.rename(columns={"week": "synthetic_week"})
+
+
+def stationary_benign(
+    con, mode: str, cfg: dict, seed: int, weeks: list[int], group: str = "train"
+) -> pd.DataFrame:
+    """Benign rows of one domain group for the given synthetic weeks (stationary background):
+    the labeled benign supply of retrains after the training weeks (design 4.7)."""
+    m = cfg["modes"][mode]
+    benign = con.execute(_BENIGN_ALL_SQL, ["CommonCrawl"]).df()
+    out = _group_draw(benign, group, list(weeks), m["phish_per_week"] * m["benign_ratio"], seed)
+    return out.drop(columns=["week_key"], errors="ignore").assign(
+        synthetic_week=lambda d: d["synthetic_week"].astype("int64")
+    )
 
 
 def reuse_factor(stream: pd.DataFrame) -> float:

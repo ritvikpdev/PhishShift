@@ -30,6 +30,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make grid` | Core injection grid: inject 10 families, compare detectors (H2) |
 | `make stress` | Canary + FUSED tier, stress grid: slow, mixed, benign shift (H3) |
 | `make explain` | Theme recovery summary (themes are mined inside `make grid`) |
+| `make action-cost` / `make action` | Step 13: time one unit and project the run; then budget experiments and retraining policies (H4) |
 | `make fetch-benign` | Fetch the benign panel's URLs for every crawl (days; rerun to resume) |
 | `make fetch-part PART=n` | One machine's share of the 9 planned crawls (3 machines on different networks) |
 | `make fetch-status` | Which planned crawls are finished, and which part each belongs to |
@@ -107,13 +108,13 @@ lists (never committed, especially to a public repository) and grows to several 
 | 10 | Core injection grid (H2, headline) | Done (provisional numbers) | `make grid`: [report](reports/injection_core.md); 240 injected runs |
 | 11 | Canary and FUSED tier (H3) | Done (provisional numbers) | `make stress`: [report](reports/stress.md); stratified canary CI undercovers at 50 labels |
 | 12 | Explanation (H4) | Done (provisional numbers) | `make explain`: [report](reports/explain.md); theme recovery 53% (target 80%) |
-| 13 | Labeling budget and policies (H4) | | |
+| 13 | Labeling budget and policies (H4) | Done (provisional numbers) | `make action`: [report](reports/action.md); recovery undefined in most runs (see deviations) |
 | 14 | Confirmation, replication, sensitivity | | |
 | 15 | Optional registry enrichment | | |
 | 16 | Results freeze and demo | | |
 | 17 | Reproducibility pass | | |
 
-Tests: 341 passing (about 15 s), including a contract test that every function in design section 5
+Tests: 358 passing (about 17 s), including a contract test that every function in design section 5
 exists with its documented parameters, and the skeleton on a synthetic fixture.
 
 ## Facts verified so far (2026-11-30)
@@ -151,6 +152,11 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   (`benign.include_subdomains`, about 10% more requests); the audit checks `has_subdomain`.
 - Skeleton scaled down: step 1 benign sample (200 domains), 11 phishing a week at 1:100, layout
   4 train / 4 reference / 8 monitored weeks.
+- **Step 13 (provisional):** recall recovered is undefined in 90% of injection runs and 98% of
+  real-alarm runs: the oracle retrain has *lower* recall than no retrain, because every retrain sees
+  eval-domain benign through the canary and cuts the FPR on unseen domains from 21% to about 1%.
+  Recorded, not tuned; revisit on the panel. Policy retrains buy 200 random labels; alarm retrains
+  use the step 9 alarm weeks (detection is not re-simulated after a retrain).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
   offline suffix list.

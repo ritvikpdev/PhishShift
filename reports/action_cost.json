@@ -1,0 +1,9 @@
+{
+  "unit_main_s": 15.69751987500058,
+  "unit_sensitivity_s": 32.04873537499225,
+  "chrono_world_s": 9.705300916990382,
+  "chrono_alarm_s": 6.947081750011421,
+  "lf_alarms": 14,
+  "projected_hours": 0.10354646840677253,
+  "max_projected_hours": 24
+}

@@ -1,9 +1,43 @@
-"""What to label and when to retrain (design 4.7)."""
+"""What to label and when to retrain (design 4.7).
+
+Budget experiments and retraining policies work on a `World`: one stream on a positional week axis
+`t` (so stationary synthetic weeks and ISO week keys behave alike), the labeled training supply,
+the canary-labeled rows, and the URLs that match an active theme. Week arithmetic: labels chosen
+in week s arrive in s + `budget_label_weeks`; that retrain uses the supply of the last
+`retrain_weeks` weeks whose labels have arrived (label delay) plus the canary labels of the last
+`retrain_weeks` weeks; recall is measured on the next `eval_weeks` weeks.
+"""
+
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
+from src import metrics, models
+from src.log import get_logger
+
+log = get_logger("policy")
 STRATEGIES = ("random", "uncertainty", "novelty", "pattern", "mixed")
+POLICIES = ("static", "weekly", "every_4_weeks", "alarm")
+TRAIN_COLS = ["url_key", "url", "label", "campaign_key", "domain_key"]
+
+
+@dataclass
+class World:
+    """Inputs of budget and policy retrains, on the positional week axis `t`.
+
+    stream: labeled monitored rows (TRAIN_COLS, t, score, novelty; optionally is_injected).
+    supply: labeled training-view rows (TRAIN_COLS, t): train-group benign and feed phishing.
+    canary: the monitored rows the canary labels (TRAIN_COLS, t); labels arrive the same week.
+    theme_keys: url_keys matching an active theme (weighted `theme_weight`; `pattern` strategy).
+    """
+
+    model: models.TrainedModel
+    kind: str
+    stream: pd.DataFrame
+    supply: pd.DataFrame
+    canary: pd.DataFrame
+    theme_keys: set = field(default_factory=set)
 
 
 def _ranked(candidates: pd.DataFrame, strategy: str, threshold: float) -> np.ndarray:
@@ -58,9 +92,124 @@ def simulate_labels(df: pd.DataFrame, flip_rate: float, seed: int) -> pd.DataFra
     return df.assign(label_observed=np.where(flip, 1 - df["label"], df["label"]).astype("int8"))
 
 
-def budget_experiment(alarm_week, cfg, seed) -> pd.DataFrame:
-    """Strategies x budgets x analyst noise at one alarm. Built in step 13."""
-    raise NotImplementedError("design step 13")
+def theme_match(tx: list[frozenset], itemsets) -> np.ndarray:
+    """True for transactions that contain every item of at least one itemset (a significant
+    pattern of an active theme)."""
+    from src.explain import _one_hot
+
+    out = np.zeros(len(tx), dtype=bool)
+    if not tx:
+        return out
+    m, items = _one_hot(tx)
+    col = {it: j for j, it in enumerate(items)}
+    for s in itemsets:  # loop over patterns (few after FDR)
+        idx = [col[i] for i in s if i in col]
+        if s and len(idx) == len(s):
+            out |= np.asarray(m[:, idx].sum(axis=1)).ravel() == len(idx)
+    return out
+
+
+def retrain_set(
+    world: World, select_t: int, delay: int, extra: pd.DataFrame, cfg: dict
+) -> pd.DataFrame:
+    """Training rows of a retrain whose labels were chosen in week `select_t`: supply of the last
+    `retrain_weeks` labeled weeks (labels `delay` weeks late), canary labels of the last
+    `retrain_weeks` weeks, and `extra` (budget labels; they win over duplicates). Adds
+    `sample_weight` (`theme_weight` for rows matching an active theme, else 1)."""
+    a = cfg["action"]
+    arrive = select_t + a["budget_label_weeks"]
+    last = arrive - delay
+    sup = world.supply[world.supply["t"].between(last - a["retrain_weeks"] + 1, last)]
+    can = world.canary[world.canary["t"].between(arrive - a["retrain_weeks"], arrive - 1)]
+    df = pd.concat(
+        [sup[TRAIN_COLS], can[TRAIN_COLS], extra[TRAIN_COLS]], ignore_index=True
+    ).drop_duplicates("url_key", keep="last")
+    weight = np.where(df["url_key"].isin(world.theme_keys), a["theme_weight"], 1.0)
+    return df.assign(sample_weight=weight).reset_index(drop=True)
+
+
+def _eval_rows(world: World, arrive: int, cfg: dict, trained: list) -> pd.DataFrame:
+    """Phishing rows of the `eval_weeks` weeks from `arrive`, minus every URL any compared model
+    trained on (the same rows for every model)."""
+    t = world.stream["t"]
+    rows = world.stream[(t >= arrive) & (t < arrive + cfg["action"]["eval_weeks"])]
+    rows = rows[rows["label"] == 1]
+    seen = set().union(*(m.train_url_keys for m in trained))
+    return rows[~rows["url_key"].isin(seen)]
+
+
+def _recall(m: models.TrainedModel, rows: pd.DataFrame) -> float:
+    if rows.empty:
+        return float("nan")
+    return metrics.recall_at_threshold(rows["label"], models.score(m, rows), m.threshold)
+
+
+def budget_experiment(world, select_t, settings, cfg, seed) -> pd.DataFrame:
+    """Each setting (strategy, budget, flip_rate, delay_weeks) labels candidates of week
+    `select_t` and retrains; compared with no retrain, a retrain on supply and canary labels
+    only, and the oracle (every candidate labeled), on the same evaluation rows (design 4.7)."""
+    a = cfg["action"]
+    cand = world.stream[world.stream["t"] == select_t]
+    cand = cand.assign(theme_match=cand["url_key"].isin(world.theme_keys))
+    trained: dict[tuple, models.TrainedModel] = {}
+    meta: dict[tuple, dict] = {}
+
+    def fit(key: tuple, extra: pd.DataFrame, delay: int) -> None:
+        if key not in trained:
+            rows = retrain_set(world, select_t, delay, extra, cfg)
+            trained[key] = models.train(rows, world.kind, cfg, seed)
+            meta[key] = {
+                "train_rows": int(len(rows)),
+                "labels_canary": int(rows["url_key"].isin(world.canary["url_key"]).sum()),
+            }
+
+    for st in settings:  # loop over settings: one retrain each
+        d = st["delay_weeks"]
+        fit(("oracle", d), cand, d)
+        fit(("supply", d), cand.iloc[:0], d)
+        pick = select(
+            cand, st["strategy"], st["budget"], a["random_share"], world.model, None, None, seed
+        )
+        lab = simulate_labels(cand.loc[pick], st["flip_rate"], seed)
+        key = ("policy", st["strategy"], st["budget"], st["flip_rate"], d)
+        fit(key, lab.assign(label=lab["label_observed"]), d)
+        meta[key] |= {
+            "labels_budget": int(len(lab)),
+            "phish_labeled": int(lab["label"].sum()),
+            "theme_labeled": int(lab["theme_match"].sum()),
+            "injected_labeled": int(lab["is_injected"].sum()) if "is_injected" in lab else 0,
+        }
+    arrive = select_t + a["budget_label_weeks"]
+    ev = _eval_rows(world, arrive, cfg, [world.model, *trained.values()])
+    inj = ev[ev["is_injected"].astype(bool)] if "is_injected" in ev else ev.iloc[:0]
+    r = {k: (_recall(m, ev), _recall(m, inj)) for k, m in trained.items()}
+    r_none = (_recall(world.model, ev), _recall(world.model, inj))
+    out = []
+    for st in settings:  # loop over settings
+        d = st["delay_weeks"]
+        key = ("policy", st["strategy"], st["budget"], st["flip_rate"], d)
+        rec = recall_recovered(r[key][0], r_none[0], r[("oracle", d)][0], a["min_recovery_gap"])
+        out.append(
+            {
+                **st,
+                "seed": seed,
+                "random_share": a["random_share"],
+                **meta[key],
+                "labels_total": meta[key]["labels_budget"] + meta[key]["labels_canary"],
+                "eval_phish": int(len(ev)),
+                "eval_injected": int(len(inj)),
+                "recall_none": r_none[0],
+                "recall_supply": r[("supply", d)][0],
+                "recall_policy": r[key][0],
+                "recall_oracle": r[("oracle", d)][0],
+                "injected_recall_none": r_none[1],
+                "injected_recall_policy": r[key][1],
+                "injected_recall_oracle": r[("oracle", d)][1],
+                "recall_recovered": rec,
+                "recovery_defined": rec is not None,
+            }
+        )
+    return pd.DataFrame(out)
 
 
 def recall_recovered(
@@ -71,6 +220,56 @@ def recall_recovered(
     return None if gap < min_gap else float((r_policy - r_none) / gap)
 
 
-def run_policy(name, mode, cfg) -> pd.DataFrame:
-    """Static / weekly / every-4-weeks / alarm-triggered retraining. Built in step 13."""
-    raise NotImplementedError("design step 13")
+def policy_schedule(name: str, weeks: list[int], alarm_weeks: list[int], every: int) -> list[int]:
+    """Selection weeks of a retraining policy over the monitored weeks `weeks` (positions): a
+    retrain chosen in week s serves from s + `budget_label_weeks`."""
+    if name not in POLICIES:
+        raise ValueError(f"unknown policy {name!r}")
+    first = weeks[0] - 1
+    if name == "static":
+        return []
+    if name == "weekly":
+        return [first, *weeks[:-1]]
+    if name == "every_4_weeks":
+        return list(range(first, weeks[-1], every))
+    return [w for w in alarm_weeks if first <= w < weeks[-1]]
+
+
+def run_policy(world, name, select_weeks, eval_weeks, cfg, seed) -> pd.DataFrame:
+    """Weekly recall and FPR at the fixed threshold of the model in force under a retraining
+    policy: each selection week buys `action.policy.budget` labels (`action.policy.strategy`)
+    and retrains (design 4.7, chronological). Rows: one per evaluation week."""
+    a, p = cfg["action"], cfg["action"]["policy"]
+    delay = cfg["study"]["label_delay_weeks"]
+    pending = sorted((s + a["budget_label_weeks"], s) for s in select_weeks)
+    model, retrains, labels = world.model, 0, 0
+    out = []
+    for t in eval_weeks:  # loop over weeks
+        while pending and pending[0][0] <= t:  # retrains whose labels have arrived by week t
+            _, s = pending.pop(0)
+            cand = world.stream[world.stream["t"] == s]
+            pick = select(
+                cand, p["strategy"], p["budget"], a["random_share"], model, None, None, seed + s
+            )
+            lab = simulate_labels(cand.loc[pick], 0.0, seed + s)
+            rows = retrain_set(world, s, delay, lab.assign(label=lab["label_observed"]), cfg)
+            model = models.train(rows, world.kind, cfg, seed)
+            retrains, labels = retrains + 1, labels + len(lab)
+        week = models.exclude_seen(world.stream[world.stream["t"] == t], model)
+        y = week["label"].to_numpy()
+        pred = models.score(model, week) > model.threshold if len(week) else np.array([], bool)
+        out.append(
+            {
+                "policy": name,
+                "t": int(t),
+                "recall_fixed": float(pred[y == 1].mean()) if (y == 1).any() else float("nan"),
+                "fpr_fixed": float(pred[y == 0].mean()) if (y == 0).any() else float("nan"),
+                "n_phish": int((y == 1).sum()),
+                "n_benign": int((y == 0).sum()),
+                "retrains": retrains,
+                "labels_budget": labels,
+                "labels_canary": 0 if name == "static" else int((world.canary["t"] <= t).sum()),
+            }
+        )
+    log.info("policy %s: %d retrains, %d budget labels", name, retrains, labels)
+    return pd.DataFrame(out)

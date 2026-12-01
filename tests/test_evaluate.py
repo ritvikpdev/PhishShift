@@ -65,3 +65,22 @@ def test_censored_delay_and_holm():
         and adj["c"] == pytest.approx(0.06)
         and adj["b"] == pytest.approx(0.06)
     )
+
+
+def test_paired_diff_generic_value_and_empty():
+    res = pd.DataFrame(
+        {
+            "strategy": ["random", "novelty"] * 6,
+            "family_id": np.repeat([1, 2, 3], 4),
+            "seed": np.repeat([0, 1] * 3, 2),
+            "rec": [0.2, 0.5] * 6,
+        }
+    )
+    r = evaluate.paired_diff(
+        res, "rec", "strategy", "random", "novelty", ["family_id", "seed"], "family_id", 200, 0
+    )
+    assert r["mean"] == pytest.approx(0.3) and r["ci_lo"] > 0 and r["n_pairs"] == 6
+    e = evaluate.paired_diff(
+        res, "rec", "strategy", "random", "pattern", ["family_id", "seed"], "family_id", 200, 0
+    )
+    assert e["n_pairs"] == 0 and np.isnan(e["mean"])

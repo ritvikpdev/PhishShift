@@ -150,3 +150,28 @@ def blind_spot_rate(sample: pd.DataFrame) -> float:
     """C1: share of phishing among the blind-spot canary rows (NaN if there are none)."""
     b = sample[sample["canary_kind"] == "blind_spot"]
     return float((b["label_true"] == 1).mean()) if len(b) else float("nan")
+
+
+def canary_labels(df, scores, novelty, ref, cfg_canary, seed, week_col) -> pd.DataFrame:
+    """The rows of `df` the canary labels each week (true labels; they join the next retrain,
+    design 4.4). `scores` and `novelty` are aligned with `df`; per-week seeds match
+    `experiment.canary_table` (seed * 1000 + week), so both see the same canary sample. A row
+    drawn by both halves appears once."""
+    scores, novelty = np.asarray(scores), np.asarray(novelty)
+    df = df.reset_index(drop=True)
+    parts = []
+    for w in sorted(df[week_col].unique()):  # loop over weeks
+        idx = np.flatnonzero((df[week_col] == w).to_numpy())
+        sample = sample_canary(
+            df.iloc[idx].reset_index(drop=True),
+            scores[idx],
+            novelty[idx],
+            ref,
+            cfg_canary["n_per_week"],
+            cfg_canary["stratified_share"],
+            cfg_canary["top_band_oversample"],
+            seed * 1000 + int(w),
+        )
+        parts.append(idx[np.unique(sample["row"].to_numpy(dtype=int))])  # a URL is labeled once
+    take = np.concatenate(parts) if parts else np.array([], dtype=int)
+    return df.iloc[take].reset_index(drop=True)
