@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-status
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -141,6 +141,10 @@ fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every c
 fetch-part: | $(VENV)/.installed  ## One machine's share of the crawls: make fetch-part PART=2
 	@test -n "$(PART)" || (echo "usage: make fetch-part PART=1|2|3" && exit 2)
 	$(PY) -m scripts.run_04_fetch_benign --part $(PART)
+
+fetch-crawls: | $(VENV)/.installed  ## Named crawls only: make fetch-crawls CRAWLS="CC-MAIN-2025-18"
+	@test -n "$(CRAWLS)" || (echo "usage: make fetch-crawls CRAWLS=\"CC-MAIN-...\"" && exit 2)
+	$(PY) -m scripts.run_04_fetch_benign --crawls $(CRAWLS)
 
 fetch-status: | $(VENV)/.installed  ## Which planned crawls are finished, and which part each belongs to
 	$(PY) -m scripts.run_04_fetch_benign --status

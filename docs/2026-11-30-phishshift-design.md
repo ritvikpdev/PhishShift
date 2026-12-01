@@ -224,6 +224,10 @@ the earlier draft and why.
   themes at each real LF alarm (`real_alarm_themes.parquet`: items, size, share, and from labels
   the phishing and missed-phishing share; no URLs); the timeline tab shows them per alarm.
   hypothesis_report notes for H3 and H4 are now readable sentences.
+- 2026-12-01 crawl hand-off: part 1 finished (3 crawls, 213,440 URLs, 13.3 h); part 2's first
+  crawl checked and copied in (CC-MAIN-2025-43, 71,028 URLs). `--crawls` / `make fetch-crawls`
+  (`benign.chosen_crawls`) fetches named planned crawls, after the first crawl as in every part, so
+  results do not depend on the machine; CC-MAIN-2025-18 moved from part 3 to this machine.
 
 ---
 

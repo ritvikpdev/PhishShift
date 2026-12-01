@@ -455,3 +455,15 @@ def test_fetch_restarts_after_cooldown_then_gives_up(monkeypatch):
     )
     with pytest.raises(net.FetchError):
         run04.fetch_with_restarts(["c"], None, cfg, None)
+
+
+def test_chosen_crawls_start_from_the_first_crawl():
+    from src.config import load_config
+
+    cfg = load_config()
+    parts = {int(k): v for k, v in cfg["benign"]["fetch_parts"].items()}
+    first, other = parts[1][0], parts[3][1]
+    assert benign.chosen_crawls(cfg, [other]) == [first, other]
+    assert benign.chosen_crawls(cfg, [other, first, other]) == [first, other]
+    with pytest.raises(ValueError):
+        benign.chosen_crawls(cfg, ["CC-MAIN-1999-01"])

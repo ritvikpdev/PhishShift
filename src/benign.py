@@ -475,3 +475,17 @@ def part_crawls(cfg: dict, part: int) -> list[str]:
         raise ValueError(f"part must be one of {sorted(parts)}, got {part}")
     first = parts[1][0]
     return [first] + [c for c in parts[part] if c != first]
+
+
+def chosen_crawls(cfg: dict, crawl_ids: list[str]) -> list[str]:
+    """Crawls one machine fetches when given by name (a share moved between machines), in order.
+
+    Like `part_crawls`, the list starts with the first planned crawl (only reread when its file
+    exists), so the chosen crawls look up the same domains as in any part.
+    """
+    planned = [c for v in cfg["benign"]["fetch_parts"].values() for c in v]
+    unknown = [c for c in crawl_ids if c not in planned]
+    if unknown:
+        raise ValueError(f"not a planned crawl: {unknown}; planned: {planned}")
+    first = part_crawls(cfg, 1)[0]
+    return [first] + [c for c in dict.fromkeys(crawl_ids) if c != first]

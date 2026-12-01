@@ -2,10 +2,12 @@
 
     python -m scripts.run_04_fetch_benign              # every crawl, coarse to fine (one machine)
     python -m scripts.run_04_fetch_benign --part 2     # one machine's share (benign.fetch_parts)
+    python -m scripts.run_04_fetch_benign --crawls CC-MAIN-2025-18   # named crawls only
     python -m scripts.run_04_fetch_benign --status     # which planned crawls are finished
 
-Parts 2 and 3 need the first crawl's finished file (data/interim/benign/urls/<first crawl>.parquet)
-from the machine running part 1. Finished crawls appear as data/interim/benign/urls/<crawl>.parquet.
+Parts 2 and 3, and --crawls, need the first crawl's finished file
+(data/interim/benign/urls/<first crawl>.parquet) from the machine running part 1. Finished
+crawls appear as data/interim/benign/urls/<crawl>.parquet.
 Only Common Crawl's index files and the Tranco list are downloaded; no website is ever visited.
 """
 
@@ -86,6 +88,9 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--part", type=int, help="fetch only this machine's share (1, 2 or 3)")
+    parser.add_argument(
+        "--crawls", nargs="+", help="fetch only these planned crawls (work moved to this machine)"
+    )
     parser.add_argument("--status", action="store_true", help="show which planned crawls are done")
     args = parser.parse_args()
     cfg = load_config()
@@ -95,16 +100,20 @@ def main() -> None:
     if args.status:
         status(cfg, urls_dir)
         return
-    with track(
-        f"04_fetch_benign{'_part' + str(args.part) if args.part else ''}",
-        repo_path(cfg["paths"]["runtime"]),
-    ):
+    if args.part and args.crawls:
+        sys.exit("give --part or --crawls, not both")
+    suffix = f"_part{args.part}" if args.part else ("_crawls" if args.crawls else "")
+    with track(f"04_fetch_benign{suffix}", repo_path(cfg["paths"]["runtime"])):
         crawls = benign.crawls_in_window(
             benign.load_collinfo(cfg), cfg["study"]["start"], cfg["study"]["end"]
         )
         panel = panel_for(cfg, out)
-        if args.part:
-            crawl_ids = benign.part_crawls(cfg, args.part)
+        if args.part or args.crawls:
+            crawl_ids = (
+                benign.part_crawls(cfg, args.part)
+                if args.part
+                else benign.chosen_crawls(cfg, args.crawls)
+            )
             first = urls_dir / f"{crawl_ids[0]}.parquet"
             if args.part != 1 and not first.exists():
                 sys.exit(
@@ -117,9 +126,7 @@ def main() -> None:
             )
         log.info("fetch order: %s", crawl_ids)
         summary = fetch_with_restarts(crawl_ids, panel, cfg, urls_dir)
-        summary.to_csv(
-            out / f"fetch_summary{'_part' + str(args.part) if args.part else ''}.csv", index=False
-        )
+        summary.to_csv(out / f"fetch_summary{suffix}.csv", index=False)
         log.info(
             "done: %d crawls, %d URLs; finished files are in %s",
             len(summary),
