@@ -8,6 +8,7 @@ standard baselines at the same false-alarm rate?
 - Design and build order: [docs/2026-11-30-phishshift-design.md](docs/2026-11-30-phishshift-design.md)
 - Rules for building (workflow, leakage, safety): [CLAUDE.md](CLAUDE.md)
 - Plain-language notes for every step (what, why, how, key notes): [docs/NOTES.md](docs/NOTES.md)
+- **Presenters start here:** [docs/HANDOFF.md](docs/HANDOFF.md) (setup, final run, deck, what is left); deck draft in [docs/presentation/](docs/presentation/README.md)
 
 ## Setup
 
@@ -37,6 +38,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make fetch-part PART=n` | One machine's share of the 9 planned crawls (3 machines on different networks) |
 | `make fetch-crawls CRAWLS="..."` | Named planned crawls only (a crawl moved to another machine) |
 | `make fetch-status` | Which planned crawls are finished, and which part each belongs to |
+| `make deck-figures` / `make deck` | Presentation charts into `docs/presentation/figures/`; one-page draft deck `docs/presentation/deck.html` |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
 
@@ -92,7 +94,7 @@ lists (never committed, especially to a public repository) and grows to several 
   archive files.
 - Wall time and peak memory per step go to `reports/runtime.csv`.
 - **Benign source switch:** `benign.source` in `config.yaml` picks the real Common Crawl URLs in use:
-  `feasibility` (step 1 sample, now) or `panel` (crawls the background fetch has finished). Every
+  `feasibility` (step 1 sample) or `panel` (crawls the fetch has finished; set since 2026-12-02). Every
   result records its provenance and is **provisional** until the full panel (all 26 crawls) is in;
   final numbers come from rerunning with `benign.source: panel`.
 

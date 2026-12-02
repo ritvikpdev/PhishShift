@@ -1,0 +1,14 @@
+<section id="h2" class="alt">
+<p class="eyebrow">H2 · Detect (headline)</p>
+<h2>Simple drift checks beat our label-free monitor by about a week</h2>
+<div class="row">
+<img src="/_blob/c6c4013901590db156ccb08bf08e9ca1" alt="Horizontal bar chart of mean weeks to first alarm: B2 4.7, B3 4.9, S3 5.5, B1 5.7, label-free LF 6.0, S1 6.8" style="width:1040px;height:464px;object-fit:contain;">
+<div class="col">
+<p><span class="pill">Not supported</span></p>
+<p>LF is faster than 1 standard check (S1) and significantly slower than 2: score shift (<b>B2</b>, 4.7 weeks) and feature drift (<b>B3</b>, 4.9).</p>
+<p class="small">S2 is excluded: its signal is constant at a 1:100 mix, so it can never alarm. Paired differences with family-level confidence intervals, Holm-corrected.</p>
+</div>
+</div>
+<div class="footer"><p>PhishShift · CSCI 6443 · Provisional: 6 of 9 normal-web snapshots</p><p class="pg"></p></div>
+<aside>Speaker B. Here’s the headline, and it’s a negative result we want to be upfront about. Shorter bars are faster. Our label-free monitor, in blue, averages 6 weeks to alarm. Two very simple checks beat it by about a week: B2, which just watches the model’s average score, and B3, which watches drift in the top features. LF only beats one baseline. So H2 is not supported. Our best explanation, not something we proved: LF looks only at small slices of traffic, which keeps it quiet on normal weeks but may make it slower to notice a new family arriving in the bulk. If asked about S2: it measures URLs no learned rule explains; at 1:100 almost every URL matches a “looks normal” rule, so it’s always zero and we exclude it rather than count an easy win. (About 1 minute 30.)</aside>
+</section>

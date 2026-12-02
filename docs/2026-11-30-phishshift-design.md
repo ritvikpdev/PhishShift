@@ -237,6 +237,9 @@ the earlier draft and why.
   designed. Step 13's cost check projected 10 h, 7 h of it the 72 alarm experiments run one by
   one: they now run in `compute.alarm_jobs` (4) workers (2 measured: 2 alarms in 260 s, 9.1 GB);
   `grid_jobs` 3 -> 4.
+- 2026-12-02 hand-off: `benign.source` set to `panel` for the remaining runs (results stay
+  provisional until all 9 planned crawls are in). Presentation draft in `docs/presentation/`
+  (`make deck-figures`, `make deck`); presenters' guide `docs/HANDOFF.md`.
 
 ---
 
@@ -843,7 +846,7 @@ benign: {panel_domains: 2900, panel_tranco_date: 2024-10-14, urls_per_domain: 50
          blend: two_nearest_crawls, max_reuse: 3.0,
          max_blocks_per_domain: 2,   # seeded random subset when a domain spans more index blocks
          prune_unfound: true,        # after the first crawl, query only domains found earlier
-         source: feasibility,        # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
+         source: panel,              # feasibility (step 1 sample) | panel (finished fetch_pool crawls)
          planned_crawls: 9,          # fetched first, evenly spaced, coarse to fine; then the rest
          include_subdomains: true,   # look up each panel domain's host and all its subdomains
          # The 9 planned crawls split over 3 machines on different networks (decided 2026-11-30).

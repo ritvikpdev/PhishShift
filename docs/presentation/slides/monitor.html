@@ -1,0 +1,20 @@
+<section id="monitor" class="alt">
+<p class="eyebrow">Our approach</p>
+<h2>A weekly monitor that never needs labels to raise the alarm</h2>
+<div class="flow">
+<div class="step"><h3>1 · Traffic</h3><p>This week’s URLs and the model’s scores. No labels.</p></div>
+<x-connector class="arrow" head="end"></x-connector>
+<div class="step"><h3>2 · Focus</h3><p>Look only at risky (high score) and novel (unlike training) URLs.</p></div>
+<x-connector class="arrow" head="end"></x-connector>
+<div class="step"><h3>3 · Signals</h3><p>Text shift, novelty, slice size, feature drift, each as a z-score.</p></div>
+<x-connector class="arrow" head="end"></x-connector>
+<div class="step hot"><h3>4 · Alarm</h3><p>CUSUM adds up small shifts; alarm past a calibrated line.</p></div>
+<x-connector class="arrow" head="end"></x-connector>
+<div class="step"><h3>5 · Explain</h3><p>Mine the URL patterns that grew: “themes”.</p></div>
+<x-connector class="arrow" head="end"></x-connector>
+<div class="step"><h3>6 · Act</h3><p>Pick which URLs to label and retrain on.</p></div>
+</div>
+<p class="lede">The alarm line is set on calm, drift-free weeks so that every detector, ours and the standard ones, raises at most 1 false alarm per 26 weeks.</p>
+<div class="footer"><p>PhishShift · CSCI 6443</p><p class="pg"></p></div>
+<aside>Speaker B. Here’s the monitor, which we call the label-free detector, LF. Each week it takes the traffic and the model’s scores, but no labels. It zooms in on the URLs that matter: the ones the model finds risky and the ones that look unlike anything in training. On those it computes a few drift signals: did the character patterns shift, are URLs more novel, is the risky slice growing, did key features move. Each becomes a z-score against calm weeks, and a CUSUM chart adds up small shifts over weeks. When it crosses the line, we alarm, mine the URL patterns that grew, and suggest what to label. Key fairness point: every detector’s line is tuned to the same false-alarm budget, one per half-year. (About 1 minute 15.)</aside>
+</section>

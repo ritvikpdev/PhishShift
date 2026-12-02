@@ -1,0 +1,12 @@
+<section id="planted">
+<p class="eyebrow">How we tested detection</p>
+<h2>We planted real attack families into calm traffic and timed the alarms</h2>
+<div class="cards">
+<div class="card"><p class="num">10</p><h3>attack families</h3><p>Groups of similar phishing found by clustering, each hidden from training.</p></div>
+<div class="card"><p class="num">5–40%</p><h3>of weekly phishing</h3><p>Injected as a sudden step or a slow ramp into an otherwise calm stream.</p></div>
+<div class="card"><p class="num">240</p><h3>runs per detector</h3><p>10 families × 2 shapes × 4 rates × 3 seeds, so we know exactly when each attack began.</p></div>
+</div>
+<p class="lede">Score: weeks from the attack’s start to the first alarm. An attack never caught counts as the full 6-week window plus one.</p>
+<div class="footer"><p>PhishShift · CSCI 6443</p><p class="pg"></p></div>
+<aside>Speaker B. On real data we never know exactly when a new attack started, so you can’t time an alarm. So we built a controlled test: take a real family of similar phishing, hide it from training, and inject it into an otherwise calm stream, either all at once or ramping up, at 5 to 40 percent of the week’s phishing. Because we planted it, we know the start week, and we can measure how many weeks each detector takes to alarm. 240 runs per detector, paired across detectors, with confidence intervals that resample whole families. (About 1 minute.)</aside>
+</section>

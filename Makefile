@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -133,6 +133,13 @@ reports/demo/manifest.json: scripts/run_16_freeze.py src/freeze.py reports/confi
 freeze: reports/demo/manifest.json  ## Step 16: freeze figures (manifest) and build the demo bundle
 demo: $(VENV)/.installed  ## Step 16: open the demo (offline, reads reports/demo/ only)
 	$(VENV)/bin/streamlit run app/streamlit_app.py
+
+# Presentation (docs/presentation/): figures from the results, then the one-page draft deck
+deck-figures: | $(VENV)/.installed  ## Deck figures from the warehouse and results (docs/presentation/figures/)
+	$(PY) -m scripts.make_deck_figures
+
+deck: | $(VENV)/.installed  ## Build docs/presentation/deck.html (slides + speaker notes, opens in a browser)
+	$(PY) -m scripts.build_deck_html
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)
