@@ -122,3 +122,37 @@ def test_hypothesis_report_reads_present_files(tmp_path):
     assert rep["notes"].str.startswith("provisional").all()
     assert rep.loc[0, "value"] == pytest.approx(0.1)
     assert evaluate.hypothesis_report(tmp_path / "missing").empty
+
+
+def test_h2_verdict_excludes_baselines_without_a_threshold():
+    t = pd.DataFrame({"baseline": ["baseline:b1", "baseline:s2"], "lf_better": [True, True]})
+    out, ok = evaluate.h2_verdict(t, {"baseline:b1": 2.0, "baseline:s2": float("nan")})
+    assert out["computable"].tolist() == [True, False] and ok
+    t2 = t.assign(lf_better=[False, True])
+    assert not evaluate.h2_verdict(t2, {"baseline:b1": 2.0, "baseline:s2": float("nan")})[1]
+    assert not evaluate.h2_verdict(t.iloc[1:], {"baseline:s2": float("nan")})[1]  # none left
+
+
+def test_hypothesis_report_marks_excluded_baselines(tmp_path):
+    import json
+
+    prov = {"provenance": {"status": "provisional"}}
+    rows = [
+        {
+            "baseline": b,
+            "mean": 2.0,
+            "ci_lo": 0.5,
+            "ci_hi": 3.0,
+            "p_holm": 0.01,
+            "lf_better": True,
+            "computable": c,
+        }
+        for b, c in (("baseline:b1", True), ("baseline:s2", False))
+    ]
+    (tmp_path / "hypothesis_h2.json").write_text(
+        json.dumps(prov | {"h2": rows, "h2_supported": True, "runs": 240})
+    )
+    rep = evaluate.hypothesis_report(tmp_path).set_index("statistic")
+    s2 = rep.loc["baseline:s2 minus LF censored delay (weeks)"]
+    assert not s2["supported"] and "excluded" in s2["notes"]
+    assert "excluded (constant on the null): baseline:s2" in rep.iloc[-1]["notes"]

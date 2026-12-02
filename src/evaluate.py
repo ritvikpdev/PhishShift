@@ -71,6 +71,17 @@ def _status(f: dict) -> str:
     return p.get("status", f.get("benign_status", "unknown"))
 
 
+def h2_verdict(table: pd.DataFrame, thresholds: dict[str, float]) -> tuple[pd.DataFrame, bool]:
+    """Add `computable` (the baseline has a finite null threshold) to the per-baseline H2 table;
+    H2 holds when LF beats every computable baseline. A baseline whose signal is constant on the
+    null never alarms, so beating it says nothing: it is listed but excluded from the verdict."""
+    out = table.assign(
+        computable=[bool(np.isfinite(thresholds.get(b, np.nan))) for b in table["baseline"]]
+    )
+    ok = out.loc[out["computable"], "lf_better"]
+    return out, bool(len(ok)) and bool(ok.all())
+
+
 def hypothesis_report(results_dir) -> pd.DataFrame:
     """H1-H4 rows from the hypothesis files present in `results_dir` (statistic, CI, supported).
 
@@ -154,25 +165,29 @@ def hypothesis_report(results_dir) -> pd.DataFrame:
                 f,
             )
     if f := load("hypothesis_h2"):
+        excluded = [r["baseline"] for r in f["h2"] if not r.get("computable", True)]
         for r in f["h2"]:
+            ok = r.get("computable", True)
             add(
                 "H2",
                 f"{r['baseline']} minus LF censored delay (weeks)",
                 r["mean"],
                 r["ci_lo"],
                 r["ci_hi"],
-                r["lf_better"],
-                f"Holm p {r['p_holm']:.3f}",
+                r["lf_better"] and ok,
+                f"Holm p {r['p_holm']:.3f}"
+                + ("" if ok else "; not computable (constant on the null): excluded"),
                 f,
             )
         add(
             "H2 (all baselines)",
-            "LF faster than every baseline",
+            "LF faster than every computable baseline",
             None,
             None,
             None,
             f["h2_supported"],
-            f"{f['runs']} injected runs",
+            f"{f['runs']} injected runs"
+            + (f"; excluded (constant on the null): {', '.join(excluded)}" if excluded else ""),
             f,
         )
     if f := load("hypothesis_h2_confirm"):

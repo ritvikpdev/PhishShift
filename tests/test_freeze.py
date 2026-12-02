@@ -130,6 +130,20 @@ def test_headline_carries_caveats():
     assert h.loc["H4 labels", "verdict"] == "too few runs to judge"
 
 
+def test_headline_names_excluded_baselines():
+    import pandas as pd
+
+    r = _report()
+    extra = r.iloc[[3]].assign(
+        statistic="baseline:s2 minus LF censored delay (weeks)",
+        supported=False,
+        notes="provisional; Holm p 0.001; not computable (constant on the null): excluded",
+    )
+    r = pd.concat([r.iloc[:4], extra, r.iloc[4:]], ignore_index=True)
+    caveat = freeze.headline(r, min_pairs=10).set_index("key").loc["H2", "caveat"]
+    assert caveat.startswith("faster than 1 of 2 baselines (not B3); S2 excluded: constant")
+
+
 def test_theme_outcomes_and_reliable_rates():
     import numpy as np
     import pandas as pd

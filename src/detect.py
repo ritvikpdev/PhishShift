@@ -71,6 +71,11 @@ def _alarm_rate(z_list: list[pd.Series], k: float, h: float, rule: str) -> float
     return n * WEEKS_PER_BUDGET / weeks if weeks else 0.0
 
 
+def computable(z_series_list: list[pd.Series]) -> bool:
+    """Whether any null series has a finite z (a constant signal has none)."""
+    return any(np.isfinite(np.asarray(z, dtype=float)).any() for z in z_series_list)
+
+
 def calibrate_h(
     z_series_list: list[pd.Series],
     k: float,
@@ -79,9 +84,14 @@ def calibrate_h(
     tol: float = 0.01,
 ) -> float:
     """Smallest threshold (CUSUM h, or plain tau for rule="threshold") whose mean alarm count on
-    the null series is at most `max_alarms_per_26w` (bisection to `tol`)."""
+    the null series is at most `max_alarms_per_26w` (bisection to `tol`).
+
+    NaN when the detector is not computable on the null (no finite z in any series: the signal is
+    constant, so its null sd is 0); a NaN threshold never alarms."""
     if rule not in ("cusum", "threshold"):
         raise ValueError(f"rule must be 'cusum' or 'threshold', got {rule!r}")
+    if not computable(z_series_list):
+        return float("nan")
     lo, hi = 0.0, 1.0
     while _alarm_rate(z_series_list, k, hi, rule) > max_alarms_per_26w:
         lo, hi = hi, hi * 2

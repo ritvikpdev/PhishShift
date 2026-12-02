@@ -228,6 +228,15 @@ the earlier draft and why.
   crawl checked and copied in (CC-MAIN-2025-43, 71,028 URLs). `--crawls` / `make fetch-crawls`
   (`benign.chosen_crawls`) fetches named planned crawls, after the first crawl as in every part, so
   results do not depend on the machine; CC-MAIN-2025-18 moved from part 3 to this machine.
+- 2026-12-02 6-crawl test run (panel, provisional; steps 3 to 12, stopped in step 13): steps
+  8/6/9/10/11 took 9/5/14/52/34 min. LF null rate on check seeds 1.1 per 26 weeks (was 1.8).
+  S2 is 0 on every stationary week (benign rules pass the confidence bar from the 1:100 prior),
+  so `detect.calibrate_h` now returns NaN for a detector with no finite null z (never alarms) and
+  `evaluate.h2_verdict` excludes it from the H2 verdict, listed with the reason. Real timeline:
+  LF alarms in 72 of 87 weeks (benign drift across crawls; CUSUM re-fires weekly); kept as
+  designed. Step 13's cost check projected 10 h, 7 h of it the 72 alarm experiments run one by
+  one: they now run in `compute.alarm_jobs` (4) workers (2 measured: 2 alarms in 260 s, 9.1 GB);
+  `grid_jobs` 3 -> 4.
 
 ---
 
@@ -918,7 +927,8 @@ inject:
                      {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
-compute: {n_jobs: -1, grid_jobs: 3}   # grid_jobs: families run in parallel (memory-bound)
+compute: {n_jobs: -1, grid_jobs: 4,   # grid_jobs: families run in parallel (memory-bound)
+          alarm_jobs: 4}   # step 13: real LF alarms in parallel (~3 GB per worker; 2 measured 9 GB)
 demo: {min_pairs: 10}   # a paired test on fewer pairs is shown as "too few runs to judge"
 skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
 # skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume

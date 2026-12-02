@@ -15,6 +15,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from joblib import Parallel, delayed  # noqa: E402
 
@@ -124,8 +125,9 @@ def run_family(fam: int, cfg: dict, th: dict) -> tuple[list[dict], list[dict]]:
     return records, explained
 
 
-def h2(cfg: dict, res: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
-    """Paired censored delay (baseline minus LF) per baseline, family-cluster CI, Holm."""
+def h2(cfg: dict, res: pd.DataFrame, th: dict[str, float]) -> tuple[pd.DataFrame, bool]:
+    """Paired censored delay (baseline minus LF) per baseline, family-cluster CI, Holm; the
+    verdict covers computable baselines only (`evaluate.h2_verdict`)."""
     n_boot = cfg["model"]["bootstrap_n"]
     rows = []
     for b in experiment.DETECTORS[1:]:
@@ -134,7 +136,7 @@ def h2(cfg: dict, res: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
     out = pd.DataFrame(rows)
     out["p_holm"] = evaluate.holm(out.set_index("baseline")["p"]).to_numpy()
     out["lf_better"] = (out["mean"] > 0) & (out["ci_lo"] > 0) & (out["p_holm"] < 0.05)
-    return out, bool(out["lf_better"].all())
+    return evaluate.h2_verdict(out, th)
 
 
 def figure(res: pd.DataFrame, path, status: str) -> None:
@@ -193,7 +195,7 @@ def main() -> None:
             benign_source=prov["source"],
         )
         res.to_parquet(out_res / "injection_results.parquet", index=False)
-        h2_table, supported = h2(cfg, res)
+        h2_table, supported = h2(cfg, res, th)
         power = res.pivot_table(
             index="detector", columns=["injection_type", "rate"], values="detected", aggfunc="mean"
         )
@@ -222,6 +224,7 @@ def main() -> None:
             "provenance": prov,
             "h2_supported": supported,
             "h2": h2_table.to_dict("records"),
+            "not_computable": sorted(d for d, h in th.items() if not np.isfinite(h)),
             "thresholds": th,
             "families": picked,
             "runs": int(res.groupby(["family_id", "injection_type", "rate", "seed"]).ngroups),
@@ -259,6 +262,13 @@ def render(f: dict, h2t: pd.DataFrame, delay: pd.DataFrame, power: pd.DataFrame)
             "resampling families, Holm-adjusted p.",
             "",
             markdown_table(h2t, digits=3),
+            (
+                "Not computable on the null (signal constant, so its null sd is 0; it never "
+                f"alarms and is excluded from the verdict): {', '.join(f['not_computable'])}."
+                if f["not_computable"]
+                else ""
+            ),
+            "",
             "## Detectors",
             "",
             markdown_table(core, digits=3),

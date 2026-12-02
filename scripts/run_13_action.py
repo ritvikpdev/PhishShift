@@ -255,6 +255,22 @@ def chrono_alarm(setup, cache, world, pos, week_key, sets, cfg) -> tuple[list[di
     return out, found
 
 
+def _alarm_batch(setup, cache, world, pos, weeks, sets, cfg) -> list[tuple]:
+    return [(wk, chrono_alarm(setup, cache, world, pos, wk, sets, cfg)) for wk in weeks]
+
+
+def chrono_alarms(setup, cache, world, pos, weeks, sets, cfg) -> list[tuple[list, list]]:
+    """`chrono_alarm` for every alarm week, in `compute.alarm_jobs` worker processes (one batch
+    each, so the shared objects are copied once per worker); results in `weeks` order."""
+    n = max(1, min(cfg["compute"]["alarm_jobs"], len(weeks)))
+    batches = [weeks[i::n] for i in range(n)]
+    parts = Parallel(n_jobs=n)(
+        delayed(_alarm_batch)(setup, cache, world, pos, b, sets, cfg) for b in batches if b
+    )
+    done = dict(r for part in parts for r in part)
+    return [done[wk] for wk in weeks]
+
+
 def policies(world: policy.World, alarm_ts: list[int], cfg: dict) -> pd.DataFrame:
     lay, a = cfg["layout"], cfg["action"]
     first = lay["ref_weeks"]  # stream starts after the training weeks; monitoring after reference
@@ -305,7 +321,10 @@ def cost(cfg: dict) -> dict:
     n_weeks = int(world.stream["t"].nunique()) - cfg["layout"]["ref_weeks"]
     t_retrain = t_alarm / max(len(a["seeds"]) * (len(a["strategies"]) + 2), 1)
     policy_retrains = n_weeks + n_weeks / a["policy"]["every_weeks"] + len(alarms)
-    chrono = t_world + t_alarm * len(alarms) + policy_retrains * t_retrain / jobs * 2
+    alarm_jobs = max(1, min(cfg["compute"]["alarm_jobs"], len(alarms)))
+    chrono = (
+        t_world + t_alarm * -(-len(alarms) // alarm_jobs) + policy_retrains * t_retrain / jobs * 2
+    )
     out = {
         "unit_main_s": t_main,
         "unit_sensitivity_s": t_sens,
@@ -382,8 +401,7 @@ def main() -> None:
         con.close()
         alarms = lf_alarm_weeks(cfg)
         found = []
-        for wk in alarms:  # loop over real LF alarms
-            r, th = chrono_alarm(setup, cache, world, pos, wk, settings(cfg, False), cfg)
+        for r, th in chrono_alarms(setup, cache, world, pos, alarms, settings(cfg, False), cfg):
             recs.append(r)
             found += th
         pd.DataFrame(found).assign(benign_status=prov["status"]).to_parquet(

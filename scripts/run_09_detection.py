@@ -182,6 +182,7 @@ def render(f: dict, th: pd.DataFrame, alarms: pd.DataFrame, lead: pd.DataFrame) 
     ok = lead.dropna(subset=["rho"])
     best = ok.loc[ok.groupby("signal")["rho"].idxmax()][["signal", "lag", "rho", "p_perm"]]
     undefined = sorted(set(lead["signal"]) - set(ok["signal"]))
+    nan_th = sorted(th.loc[th["threshold"].isna() & (th["detector"] != "FUSED"), "detector"])
     real = pd.DataFrame(
         {
             "tier": list(f["real_drift_alarms"]),
@@ -205,6 +206,13 @@ def render(f: dict, th: pd.DataFrame, alarms: pd.DataFrame, lead: pd.DataFrame) 
             "seeds), checked on separate seeds.",
             "",
             markdown_table(th.drop(columns=["mode", "model", "rule"]), digits=2),
+            (
+                "No threshold (signal constant on the null, so its null sd is 0; it never "
+                f"alarms): {', '.join(nan_th)}. LF averages only its finite signals."
+                if nan_th
+                else ""
+            ),
+            "",
             "## Real drift (chronological realistic run)",
             "",
             "Alarms over the monitored weeks with the calibrated thresholds. These are real-drift "

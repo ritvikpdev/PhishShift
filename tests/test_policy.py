@@ -204,3 +204,19 @@ def test_budget_experiment_reports_matched_fpr_view(tmp_path):
     cols = ["recall_1fpr_none", "recall_1fpr_policy", "recall_1fpr_oracle"]
     assert res[cols].stack().between(0, 1).all() and res["eval_benign"].iloc[0] >= 100
     assert {"recall_recovered_1fpr", "recovery_defined_1fpr"} <= set(res.columns)
+
+
+def test_chrono_alarms_keep_week_order_across_workers(monkeypatch):
+    from joblib import parallel_backend
+
+    from scripts import run_13_action as r13
+
+    monkeypatch.setattr(
+        r13, "chrono_alarm", lambda setup, cache, world, pos, wk, sets, cfg: ([wk], [wk * 10])
+    )
+    weeks = [202513, 202514, 202515, 202520, 202521]
+    with parallel_backend("threading"):
+        out = r13.chrono_alarms(None, None, None, {}, weeks, None, {"compute": {"alarm_jobs": 2}})
+    assert [r for r, _ in out] == [[w] for w in weeks]
+    assert [t for _, t in out] == [[w * 10] for w in weeks]
+    assert r13.chrono_alarms(None, None, None, {}, [], None, {"compute": {"alarm_jobs": 2}}) == []

@@ -121,3 +121,12 @@ def test_lf_variants_and_plain_threshold():
     cfg = {"detect": {"cusum_k": 0.5, "recall_drop_d": 0.05}}
     plain = detect.tier_alarms(z.loc[12:], "lf:no_cusum", {"lf:no_cusum": 2.0}, cfg)
     assert plain.loc[20:].sum() >= 5 and not plain.loc[:19].any()
+
+
+def test_constant_signal_is_not_computable_and_never_alarms():
+    flat = [pd.Series([np.nan] * 26) for _ in range(5)]
+    assert not detect.computable(flat)
+    h = detect.calibrate_h(flat, 0.5, 1.0)
+    assert np.isnan(h)
+    assert not detect.cusum_series(pd.Series([5.0] * 10), 0.5, h)["alarm"].any()
+    assert detect.computable([pd.Series([np.nan, 0.3])])

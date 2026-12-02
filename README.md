@@ -168,6 +168,15 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   scope). Replication takes Phishing.Database's usable weeks in order (gaps skipped) and groups
   campaigns within its 100-a-week sample. The chronological confirm run uses the step 9 thresholds,
   whose LF null rate on check seeds is 1.8 per 26 weeks (above the cap; re-check on the panel).
+- **S2 is constant at 1:100 (6-crawl panel test, provisional):** rules such as `SUBDOMAINS=0 ->
+  benign` pass the 0.80 confidence bar from the class prior alone and explain every URL, so S2 is 0
+  on every stationary week. A detector with no finite null z gets no threshold (NaN, never alarms)
+  and is listed but excluded from H2's "every baseline" verdict; LF averages its finite signals
+  (S1, S3, S4, D1). Decided 2026-12-02 (user): report, do not redesign S2.
+- **Real-timeline alarms (6-crawl test):** LF alarms in 72 of 87 weeks, the baselines in 76 to 86
+  (B1: 0). The benign web drifts across crawls and the CUSUM re-fires every week once z stays above
+  k + h. Kept as designed (user, 2026-12-02); step 13 runs its alarm experiments in parallel
+  (`compute.alarm_jobs`).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
   offline suffix list.

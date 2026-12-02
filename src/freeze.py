@@ -202,6 +202,9 @@ def headline(report: pd.DataFrame, min_pairs: int) -> pd.DataFrame:
         )
     if has("H2 (all baselines)"):
         core = report[report["hypothesis"] == "H2"]
+        dropped = core["notes"].str.contains("not computable", regex=False)
+        excluded = [plain(s.split(" minus")[0]) for s in core.loc[dropped, "statistic"]]
+        core = core[~dropped]
         lost = [
             plain(s.split(" minus")[0])
             for s, ok in zip(core["statistic"], core["supported"], strict=True)
@@ -215,6 +218,7 @@ def headline(report: pd.DataFrame, min_pairs: int) -> pd.DataFrame:
                 "supported" if get.loc["H2 (all baselines)", "supported"] else "not supported",
                 f"faster than {int(core['supported'].sum())} of {len(core)} baselines"
                 + (f" (not {', '.join(lost)})" if lost else "")
+                + (f"; {', '.join(excluded)} excluded: constant on the null" if excluded else "")
                 + (
                     f"; confirm runs: {int(conf['supported'].sum())} of {len(conf)}"
                     if len(conf)
