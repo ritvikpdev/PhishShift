@@ -238,8 +238,8 @@ the earlier draft and why.
   one: they now run in `compute.alarm_jobs` (4) workers (2 measured: 2 alarms in 260 s, 9.1 GB);
   `grid_jobs` 3 -> 4.
 - 2026-12-02 hand-off: `benign.source` set to `panel` for the remaining runs (results stay
-  provisional until all 9 planned crawls are in). Presentation draft in `docs/presentation/`
-  (`make deck-figures`, `make deck`); presenters' guide `docs/HANDOFF.md`.
+  provisional until all 9 planned crawls are in). Presentation draft `docs/presentation/PhishShift_draft.pptx`
+  (`make deck-pptx`, `make deck-figures`); presenters' guide `docs/HANDOFF.md`.
 
 ---
 

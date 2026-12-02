@@ -16,7 +16,7 @@ Rubric: Presentation 15, Methodology 15, Creativity 5; Paper 15, Methodology 10,
 | Code | Steps 0 to 14 and 16 built, tested (389 tests) and committed on `build`. Step 15 skipped (optional); step 17 (reproducibility pass) not done. |
 | Benign data | **6 of 9** Common Crawl snapshots in hand. Missing: `CC-MAIN-2026-34` (part 2 helper, expected about 17:30 UTC on 2 Dec), `CC-MAIN-2026-47` and `CC-MAIN-2026-08` (part 3 helper, status unknown). |
 | Results | Everything in `reports/` and the deck is **provisional** (6 of 9 snapshots, or the older stand-in sample). Results become **final** only when all 9 are in and the pipeline is rerun. |
-| Deck | First draft: [docs/presentation/](presentation/README.md), numbers from the 6-snapshot test run. |
+| Deck | First draft: [docs/presentation/PhishShift_draft.pptx](presentation/README.md), numbers from the 6-snapshot test run. |
 | Demo | Streamlit app, `make demo`; reads `reports/demo/` only, rebuilt by `make freeze`. |
 
 **Fallback:** if the final run is not finished by **Thu 12:00 EDT**, present the draft's 6-snapshot
@@ -99,7 +99,7 @@ and the charger in.
 ```bash
 caffeinate -dimsu make timelines warehouse families benign   # steps 3, 5, 7, 4 (~10 min)
 caffeinate -dimsu make freeze                                # steps 8, 6, 9 to 14, 16 (~7 to 8 h)
-make deck-figures deck                                       # deck charts + docs/presentation/deck.html
+make deck-pptx                                               # rebuild the deck's charts and key numbers (needs Node.js)
 ```
 
 `make freeze` does not run steps 4 and 7, which is why the first line does. Step 7 must run
@@ -131,13 +131,18 @@ are in `reports/runtime.csv`.
 
 ## 6. Update the deck (Thu morning)
 
-The deck is online at Ritvik's link (he shares it; use Share > Export for PowerPoint or PDF). A
-copy of every slide is in `docs/presentation/slides/`, and `docs/presentation/deck.html` shows all
-slides with their speaker notes in a browser.
+The deck is **`docs/presentation/PhishShift_draft.pptx`** (PowerPoint, Keynote or Google Slides;
+speaker notes for A, B and C are in each slide's notes).
 
-1. `make deck-figures` redraws the six charts into `docs/presentation/figures/` from the final
-   results. Replace the pictures in the deck.
-2. Update every number in square brackets and every number in this table from the final reports:
+1. **Charts and key numbers, automatically (recommended):** `make deck-pptx` rebuilds the file from
+   the final results: all six charts, the H1 numbers (slide 7), the H2 bar values and verdict
+   (slide 10) and the alarm counts (slide 11). It needs Node.js (`node -v`; install from
+   nodejs.org if missing). **It overwrites the .pptx**, so run it before editing the file by hand,
+   or copy your edits across afterwards. To change slide text for good, edit
+   `docs/presentation/build/build_pptx.js` (slides) or `build/notes.json` (speaker notes).
+   Without Node.js: `make deck-figures` writes the same charts as PNG to
+   `docs/presentation/figures/`; paste them over the charts in PowerPoint.
+2. **Check and update by hand** every number in square brackets and every number in this table:
 
 | Slide | Number | Where to read it |
 |---|---|---|
@@ -192,7 +197,7 @@ laptop may fail, and the Dec 11 submission requires demo screenshots.
   benign" pass the confidence bar from the class ratio alone and explain every URL, so S2 is
   always 0 and can never alarm. Beating it says nothing, so it is listed but left out of the
   verdict (decided 2 Dec).
-- **On real traffic every detector alarms most weeks** (6-snapshot test: LF 72 of 87). The normal
+- **On real traffic most detectors alarm most weeks** (6-snapshot test: LF 72 of 87; B1 never). The normal
   web changes between snapshots, and the CUSUM fires again each week once drift persists. This is
   kept as designed and is a finding: drift is not the same as a broken model.
 - **H2 was not supported** in the test run: simple checks B2 (score shift) and B3 (feature drift)
@@ -209,4 +214,4 @@ laptop may fail, and the Dec 11 submission requires demo screenshots.
 | `docs/NOTES.md` | Plain-language notes for every step (good for Q&A prep) |
 | `CLAUDE.md` | Build and safety rules |
 | `reports/*.md` | One report per step; `reports/hypotheses.md` has every verdict |
-| `docs/presentation/` | Deck draft, figures, Q&A sheet |
+| `docs/presentation/` | Deck (`PhishShift_draft.pptx`), PNG charts, Q&A sheet, deck builder in `build/` |

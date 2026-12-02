@@ -1,0 +1,8 @@
+{
+  "name": "phishshift-deck",
+  "private": true,
+  "description": "Builds docs/presentation/PhishShift_draft.pptx (make deck-pptx)",
+  "dependencies": {
+    "pptxgenjs": "3.12.0"
+  }
+}

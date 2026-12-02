@@ -38,7 +38,7 @@ Python 3.15 and git. Everything runs through `make`:
 | `make fetch-part PART=n` | One machine's share of the 9 planned crawls (3 machines on different networks) |
 | `make fetch-crawls CRAWLS="..."` | Named planned crawls only (a crawl moved to another machine) |
 | `make fetch-status` | Which planned crawls are finished, and which part each belongs to |
-| `make deck-figures` / `make deck` | Presentation charts into `docs/presentation/figures/`; one-page draft deck `docs/presentation/deck.html` |
+| `make deck-pptx` / `make deck-figures` | Rebuild `docs/presentation/PhishShift_draft.pptx` from the results (needs Node.js) / the same charts as PNG in `docs/presentation/figures/` |
 
 `config.yaml` holds every tunable number and must match section 6 of the design doc (a test checks).
 

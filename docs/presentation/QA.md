@@ -71,7 +71,7 @@ watch the whole stream.
 class ratio alone, pass the rule filter and explain every URL, so S2 is always 0. It can never
 alarm, so beating it means nothing.
 
-**Why does everything alarm on real traffic?** The real stream drifts steadily (normal websites
+**Why do most detectors alarm on real traffic?** The real stream drifts steadily (normal websites
 change between snapshots, phishing moves platforms), so once drift persists the CUSUM keeps
 firing. Drift alarms say the data moved, not that the model failed.
 

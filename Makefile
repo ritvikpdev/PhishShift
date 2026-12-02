@@ -5,7 +5,7 @@ PY     := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck-pptx
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -134,12 +134,15 @@ freeze: reports/demo/manifest.json  ## Step 16: freeze figures (manifest) and bu
 demo: $(VENV)/.installed  ## Step 16: open the demo (offline, reads reports/demo/ only)
 	$(VENV)/bin/streamlit run app/streamlit_app.py
 
-# Presentation (docs/presentation/): figures from the results, then the one-page draft deck
-deck-figures: | $(VENV)/.installed  ## Deck figures from the warehouse and results (docs/presentation/figures/)
+# Presentation (docs/presentation/): PNG charts, and the PowerPoint deck rebuilt from the results
+deck-figures: | $(VENV)/.installed  ## Deck charts as PNG (docs/presentation/figures/), e.g. for the paper
 	$(PY) -m scripts.make_deck_figures
 
-deck: | $(VENV)/.installed  ## Build docs/presentation/deck.html (slides + speaker notes, opens in a browser)
-	$(PY) -m scripts.build_deck_html
+deck-pptx: | $(VENV)/.installed  ## Rebuild docs/presentation/PhishShift_draft.pptx from the results (needs Node.js)
+	$(PY) -m scripts.export_deck_data
+	cd docs/presentation/build && npm install --no-audit --no-fund && \
+	  node build_pptx.js deck_data.json notes.json ../PhishShift_draft.pptx && \
+	  (zip -dq ../PhishShift_draft.pptx '*/' || true)  # folder entries break cloud co-editing
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)

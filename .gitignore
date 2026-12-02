@@ -9,3 +9,6 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints/
 .DS_Store
+
+# Deck builder (make deck-pptx)
+docs/presentation/build/node_modules/
