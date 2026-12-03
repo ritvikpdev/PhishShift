@@ -185,6 +185,9 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   URLs) not found in the first crawl, and in no other crawl. `load_benign_pool` now applies
   `prune_unfound` on load (domains found in the first crawl only), so every machine gets the same
   1,978-domain panel. Decided 2026-12-03 (user).
+- **Chronological runs use 90 phishing a week** (9,000 benign, 1:100), not 100: on the 9-crawl
+  panel 100 a week projects a benign reuse of 3.31, above `max_reuse` 3.0; 90 gives 2.98.
+  Stationary runs (H2) keep 200 a week (reuse 1.73). Decided 2026-12-03 (user).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
   offline suffix list.

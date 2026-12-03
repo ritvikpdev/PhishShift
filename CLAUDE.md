@@ -42,7 +42,8 @@ Always report LF results on their own before any result that uses canary labels.
 instead of waiting after each one. Every step is still tested, logged and committed separately,
 and the user reviews the commits. Still stop and ask for design questions, failures, or anything
 that would change results. Priority: H1 + H2 final on the planned crawls; H4, then H3, only if
-time allows. Chronological runs use 100 phishing a week (1:100) to keep benign reuse within cap.
+time allows. Chronological runs use 90 phishing a week (1:100) to keep benign reuse within cap
+(2.98 on the 9-crawl panel; 100 a week gave 3.31).
 
 ## Hard rules
 

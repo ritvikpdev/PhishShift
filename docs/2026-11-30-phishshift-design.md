@@ -250,6 +250,9 @@ the earlier draft and why.
   (user decision): panel 628,303 URLs, 1,978 domains, provenance final. 390 tests.
 - 2026-12-03 final run on Windows (Ryzen 5 9600X, 6 cores, 31 GB): `grid_jobs` 4 -> 6 (one per core),
   `alarm_jobs` 4 -> 5 (about 4.5 GB per alarm worker). Speed only, not results.
+- 2026-12-03 step 4 on 9 crawls stopped: realistic chronological reuse 3.31 at 100 phishing a week
+  (cap 3.0; 3.24 without pruning; stationary 1.73). Fix from 2.4 (fewer benign per week, user
+  decision): `chronological_phish_per_week` 100 -> 90 (9,000 benign, still 1:100), reuse 2.98.
 
 ---
 
@@ -847,7 +850,7 @@ study: {start: 2024-10-14, end: 2026-11-01, label_delay_weeks: 4}
 layout: {train_weeks: 8, ref_weeks: 12, monitor_weeks: 26}   # chronological runs monitor to study end
 modes:
   realistic: {phish_per_week: 200, benign_ratio: 100,     # headline
-              chronological_phish_per_week: 100}  # sprint: keeps chronological benign reuse in cap
+              chronological_phish_per_week: 90}   # keeps chronological benign reuse in cap (2.98 on 9 crawls)
   dev: {phish_per_week: 1500, benign_ratio: 5}
 headline_mode: realistic
 scope: {path_bearing_only: true}   # both classes: only URLs with a non-root path or a query

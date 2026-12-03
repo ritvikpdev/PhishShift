@@ -227,6 +227,8 @@ def replication(cfg: dict) -> tuple[dict, pd.DataFrame]:
         "first_week": weeks[0],
         "last_week": weeks[-1],
         "phishing_urls": int(len(ph)),
+        "phish_per_week": int(n),
+        "train_weeks": int(r["train_weeks"]),
         "monitored_weeks": int(len(z)),
         "h1": h1,
     }
@@ -424,7 +426,8 @@ def render(prov, res, h2c, th_df, rep, lead, sens) -> str:
             "## Replication on Phishing.Database (H1 and lead time)",
             "",
             f"{rep['weeks']} usable weeks ({rep['first_week']} to {rep['last_week']}), "
-            f"{rep['phishing_urls']:,} phishing URLs (100 a week), own 8-week training window, "
+            f"{rep['phishing_urls']:,} phishing URLs ({rep['phish_per_week']} a week), "
+            f"own {rep['train_weeks']}-week training window, "
             "same Common Crawl benign. Weeks are taken in order; gaps between usable weeks are "
             "skipped.",
             "",
