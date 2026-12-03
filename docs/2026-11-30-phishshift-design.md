@@ -248,6 +248,8 @@ the earlier draft and why.
   duplicates, at most 50 URLs per domain). CC-MAIN-2026-08 was fetched without pruning: 111
   domains (1,552 URLs) not in the first crawl. `load_benign_pool` applies `prune_unfound` on load
   (user decision): panel 628,303 URLs, 1,978 domains, provenance final. 390 tests.
+- 2026-12-03 final run on Windows (Ryzen 5 9600X, 6 cores, 31 GB): `grid_jobs` 4 -> 6 (one per core),
+  `alarm_jobs` 4 -> 5 (about 4.5 GB per alarm worker). Speed only, not results.
 
 ---
 
@@ -938,8 +940,8 @@ inject:
                      {background: chronological, mode: realistic, model: logreg, rate: 0.10}],
               types: [step, ramp], n_families: 5, detectors: [LF, best_baseline]}
 enrich: {enabled: false, rdap_rps: 1.0, crtsh_rps: 0.5, audit_max_auc: 0.80}
-compute: {n_jobs: -1, grid_jobs: 4,   # grid_jobs: families run in parallel (memory-bound)
-          alarm_jobs: 4}   # step 13: real LF alarms in parallel (~3 GB per worker; 2 measured 9 GB)
+compute: {n_jobs: -1, grid_jobs: 6,   # grid_jobs: families run in parallel (memory-bound)
+          alarm_jobs: 5}   # step 13: real LF alarms in parallel (~3 GB per worker; 2 measured 9 GB)
 demo: {min_pairs: 10}   # a paired test on fewer pairs is shown as "too few runs to judge"
 skeleton: {weeks: 16, train_weeks: 4, ref_weeks: 4, crawls: 2, domains: 200, phish_per_week: 11}
 # skeleton benign = the step 1 feasibility sample (no new requests); realistic ratio, scaled volume
