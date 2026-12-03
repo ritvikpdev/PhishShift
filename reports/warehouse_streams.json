@@ -1,14 +1,9 @@
 {
   "provenance": {
-    "source": "feasibility",
-    "status": "provisional",
+    "source": "panel",
+    "status": "final",
     "crawls": [
       "CC-MAIN-2024-42",
-      "CC-MAIN-2024-46"
-    ],
-    "n_crawls": 2,
-    "n_crawls_window": 26,
-    "planned_missing": [
       "CC-MAIN-2025-05",
       "CC-MAIN-2025-18",
       "CC-MAIN-2025-30",
@@ -18,29 +13,32 @@
       "CC-MAIN-2026-34",
       "CC-MAIN-2026-47"
     ],
+    "n_crawls": 9,
+    "n_crawls_window": 26,
+    "planned_missing": [],
     "midpoint_span": [
       "2024-10-09",
-      "2024-11-08"
+      "2026-11-12"
     ],
-    "urls": 3805,
-    "domains": 107,
-    "eval_urls": 2365,
-    "train_urls": 1440
+    "urls": 628303,
+    "domains": 1978,
+    "eval_urls": 438288,
+    "train_urls": 190015
   },
   "warehouse": {
-    "0": 3769,
+    "0": 575743,
     "1": 201845
   },
   "runs": {
     "chronological realistic": {
       "weeks": 107,
-      "phish_min": 100,
-      "phish_median": 100.0,
-      "benign_min": 1174,
-      "benign_median": 1174.0,
-      "ratio_median": 11.74,
-      "phish_per_week_target": 100,
-      "reuse": 99.0,
+      "phish_min": 90,
+      "phish_median": 90.0,
+      "benign_min": 9000,
+      "benign_median": 9000.0,
+      "ratio_median": 100.0,
+      "phish_per_week_target": 90,
+      "reuse": 2.487312195367067,
       "shared_campaigns": 0,
       "shared_benign_domains": 0
     },
@@ -48,11 +46,11 @@
       "weeks": 46,
       "phish_min": 200,
       "phish_median": 200.0,
-      "benign_min": 2340,
-      "benign_median": 2340.0,
-      "ratio_median": 11.7,
+      "benign_min": 20000,
+      "benign_median": 20000.0,
+      "ratio_median": 100.0,
       "phish_per_week_target": 200,
-      "reuse": 38.0,
+      "reuse": 1.8954509177972865,
       "shared_campaigns": 0,
       "shared_benign_domains": 0
     },
@@ -60,11 +58,11 @@
       "weeks": 107,
       "phish_min": 298,
       "phish_median": 1500.0,
-      "benign_min": 1174,
-      "benign_median": 1174.0,
-      "ratio_median": 0.7826666666666666,
+      "benign_min": 1490,
+      "benign_median": 7500.0,
+      "ratio_median": 5.0,
       "phish_per_week_target": 1500,
-      "reuse": 99.0,
+      "reuse": 2.028946724134986,
       "shared_campaigns": 0,
       "shared_benign_domains": 0
     },
@@ -72,30 +70,30 @@
       "weeks": 46,
       "phish_min": 1500,
       "phish_median": 1500.0,
-      "benign_min": 2340,
-      "benign_median": 2340.0,
-      "ratio_median": 1.56,
+      "benign_min": 7500,
+      "benign_median": 7500.0,
+      "ratio_median": 5.0,
       "phish_per_week_target": 1500,
-      "reuse": 38.0,
+      "reuse": 1.0,
       "shared_campaigns": 0,
       "shared_benign_domains": 0
     }
   },
-  "audit_auc": 0.8508987350447434,
+  "audit_auc": 0.6828917436130806,
   "form_rates": {
     "0": {
-      "https": 0.959,
+      "https": 0.971,
       "root_path": 0.0,
-      "trailing_slash": 0.295,
-      "has_query": 0.279,
-      "has_subdomain": 0.002
+      "trailing_slash": 0.316,
+      "has_query": 0.244,
+      "has_subdomain": 0.468
     },
     "1": {
-      "https": 0.777,
+      "https": 0.776,
       "root_path": 0.0,
-      "trailing_slash": 0.293,
-      "has_query": 0.129,
-      "has_subdomain": 0.574
+      "trailing_slash": 0.297,
+      "has_query": 0.123,
+      "has_subdomain": 0.586
     }
   },
   "audit_range": [

@@ -1,81 +1,81 @@
 {
   "rules": {
-    "training_rows": 8955,
-    "candidates": 4423,
+    "training_rows": 72720,
+    "candidates": 1508,
     "strong_per_label": {
-      "0": 220,
-      "1": 1295
+      "0": 53,
+      "1": 735
     },
     "top": [
       {
-        "consequent": 0,
-        "antecedent": "SUBDOMAINS=0",
-        "n_a": 8409,
-        "confidence": 0.969794268046141,
-        "g2": 3112.7628956691406
-      },
-      {
         "consequent": 1,
-        "antecedent": "SUBDOMAINS=1",
-        "n_a": 489,
+        "antecedent": "HOST_TOK=dev & SUBDOMAINS=1 & TLD=dev",
+        "n_a": 90,
         "confidence": 1.0,
-        "g2": 2725.338183967611
+        "g2": 842.3607062060547
       },
       {
         "consequent": 1,
+        "antecedent": "SUBDOMAINS=1 & TLD=dev",
+        "n_a": 90,
+        "confidence": 1.0,
+        "g2": 842.3607062060547
+      },
+      {
+        "consequent": 1,
+        "antecedent": "HOST_TOK=dev & SUBDOMAINS=1",
+        "n_a": 91,
+        "confidence": 0.989010989010989,
+        "g2": 831.3674406811436
+      },
+      {
+        "consequent": 1,
+        "antecedent": "PATH_TOK=html & TLD=dev",
+        "n_a": 85,
+        "confidence": 1.0,
+        "g2": 794.9258047854809
+      },
+      {
+        "consequent": 1,
+        "antecedent": "HOST_TOK=dev & PATH_TOK=html & SUBDOMAINS=1",
+        "n_a": 85,
+        "confidence": 1.0,
+        "g2": 794.9258047854809
+      },
+      {
+        "consequent": 0,
         "antecedent": "LEN=short & SUBDOMAINS=1",
-        "n_a": 252,
-        "confidence": 1.0,
-        "g2": 1299.5235478541522
-      },
-      {
-        "consequent": 1,
-        "antecedent": "ENTROPY=high & SUBDOMAINS=1",
-        "n_a": 229,
-        "confidence": 1.0,
-        "g2": 1173.2181192751639
-      },
-      {
-        "consequent": 1,
-        "antecedent": "SHARED_HOST",
-        "n_a": 199,
-        "confidence": 1.0,
-        "g2": 1011.0639898928209
-      },
-      {
-        "consequent": 1,
-        "antecedent": "SHARED_HOST & SUBDOMAINS=1",
-        "n_a": 199,
-        "confidence": 1.0,
-        "g2": 1011.0639898928209
+        "n_a": 9909,
+        "confidence": 0.9733575537390251,
+        "g2": 242.9467211819026
       },
       {
         "consequent": 0,
-        "antecedent": "HOST_TOK=com & SUBDOMAINS=0",
-        "n_a": 4679,
-        "confidence": 0.9792690745885873,
-        "g2": 625.002007080855
+        "antecedent": "PATH_TOK=html & SUBDOMAINS=1",
+        "n_a": 3321,
+        "confidence": 0.9572417946401687,
+        "g2": 219.3952549561357
       },
       {
         "consequent": 0,
-        "antecedent": "SUBDOMAINS=0 & TLD=com",
-        "n_a": 4679,
-        "confidence": 0.9792690745885873,
-        "g2": 625.002007080855
+        "antecedent": "TLD=com",
+        "n_a": 35678,
+        "confidence": 0.9954593867369247,
+        "g2": 217.80474482201225
       },
       {
         "consequent": 0,
-        "antecedent": "HOST_TOK=com & SUBDOMAINS=0 & TLD=com",
-        "n_a": 4679,
-        "confidence": 0.9792690745885873,
-        "g2": 625.002007080855
+        "antecedent": "HOST_TOK=com & TLD=com",
+        "n_a": 35678,
+        "confidence": 0.9954593867369247,
+        "g2": 217.80474482201225
       },
       {
         "consequent": 0,
-        "antecedent": "LEN=long & SUBDOMAINS=0",
-        "n_a": 2836,
-        "confidence": 0.9848377997179125,
-        "g2": 365.1051799586512
+        "antecedent": "LEN=short",
+        "n_a": 25116,
+        "confidence": 0.9826405478579392,
+        "g2": 204.0524024722638
       }
     ]
   },
@@ -263,7 +263,7 @@
       "13": 7611,
       "14": 12782
     },
-    "ari_mean": 0.545,
+    "ari_mean": 0.548,
     "ari_sd": 0.075,
     "eligible_rule": ">= 1000 URLs and <= 20% of phishing",
     "picked": [
@@ -278,6 +278,7 @@
       11,
       12
     ],
-    "campaigns_with_family": 178648
+    "campaigns_with_family": 178648,
+    "phish_digest": 3793326338061828988
   }
 }

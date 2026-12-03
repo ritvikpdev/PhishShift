@@ -4,20 +4,20 @@ Rules come from the chronological training weeks (benign side provisional); fami
 
 ## Strong rules (class support >= 2%, confidence >= 0.80, G2 >= 50)
 
-4,423 candidate rules on 8,955 training URLs. Strong rules per label: {0: 220, 1: 1295} (0 = benign, 1 = phishing).
+1,508 candidate rules on 72,720 training URLs. Strong rules per label: {0: 53, 1: 735} (0 = benign, 1 = phishing).
 
 | consequent | antecedent | n_a | confidence | g2 |
 |---|---|---|---|---|
-| benign | SUBDOMAINS=0 | 8409 | 0.97 | 3112.76 |
-| phishing | SUBDOMAINS=1 | 489 | 1.00 | 2725.34 |
-| phishing | LEN=short & SUBDOMAINS=1 | 252 | 1.00 | 1299.52 |
-| phishing | ENTROPY=high & SUBDOMAINS=1 | 229 | 1.00 | 1173.22 |
-| phishing | SHARED_HOST | 199 | 1.00 | 1011.06 |
-| phishing | SHARED_HOST & SUBDOMAINS=1 | 199 | 1.00 | 1011.06 |
-| benign | HOST_TOK=com & SUBDOMAINS=0 | 4679 | 0.98 | 625.00 |
-| benign | SUBDOMAINS=0 & TLD=com | 4679 | 0.98 | 625.00 |
-| benign | HOST_TOK=com & SUBDOMAINS=0 & TLD=com | 4679 | 0.98 | 625.00 |
-| benign | LEN=long & SUBDOMAINS=0 | 2836 | 0.98 | 365.11 |
+| phishing | HOST_TOK=dev & SUBDOMAINS=1 & TLD=dev | 90 | 1.00 | 842.36 |
+| phishing | SUBDOMAINS=1 & TLD=dev | 90 | 1.00 | 842.36 |
+| phishing | HOST_TOK=dev & SUBDOMAINS=1 | 91 | 0.99 | 831.37 |
+| phishing | PATH_TOK=html & TLD=dev | 85 | 1.00 | 794.93 |
+| phishing | HOST_TOK=dev & PATH_TOK=html & SUBDOMAINS=1 | 85 | 1.00 | 794.93 |
+| benign | LEN=short & SUBDOMAINS=1 | 9909 | 0.97 | 242.95 |
+| benign | PATH_TOK=html & SUBDOMAINS=1 | 3321 | 0.96 | 219.40 |
+| benign | TLD=com | 35678 | 1.00 | 217.80 |
+| benign | HOST_TOK=com & TLD=com | 35678 | 1.00 | 217.80 |
+| benign | LEN=short | 25116 | 0.98 | 204.05 |
 
 ## Families per 4-week block
 
@@ -25,7 +25,7 @@ Rules come from the chronological training weeks (benign side provisional); fami
 
 ## Global families (for injection)
 
-k = 15; bootstrap ARI 0.545 (sd 0.075). Eligible: >= 1000 URLs and <= 20% of phishing. Picked: **[1, 2, 3, 4, 5, 7, 9, 10, 11, 12]**. 178,648 campaigns carry a family id in the warehouse.
+k = 15; bootstrap ARI 0.548 (sd 0.075). Eligible: >= 1000 URLs and <= 20% of phishing. Picked: **[1, 2, 3, 4, 5, 7, 9, 10, 11, 12]**. 178,648 campaigns carry a family id in the warehouse.
 
 | family | urls | picked |
 |---|---|---|

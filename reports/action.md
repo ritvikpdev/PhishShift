@@ -1,6 +1,6 @@
 # Step 13: labeling budget, analyst noise, retraining policies (H4, part 2)
 
-Benign data: **provisional** (source `feasibility`, 2 of 26 crawls). Provisional numbers are not findings.
+Benign data: **final** (source `panel`, 9 of 26 crawls). Provisional numbers are not findings.
 
 Recall recovered = (R_policy - R_no_retrain) / (R_oracle - R_no_retrain) over the 4 weeks after the labels arrive; runs whose oracle gap is under the minimum are undefined and excluded.
 
@@ -10,52 +10,52 @@ Paired difference in recall recovered (targeted minus other), injection runs at 
 
 | targeted | versus | mean | ci_lo | ci_hi | p | n_pairs |
 |---|---|---|---|---|---|---|
-| novelty | random | -0.581 | -0.813 | -0.119 | 0.002 | 3 |
-| novelty | uncertainty | 1.236 | 0.871 | 1.418 | 0.002 | 3 |
-| pattern | random | -0.590 | -0.693 | -0.386 | 0.002 | 3 |
-| pattern | uncertainty | 1.227 | 0.604 | 1.538 | 0.002 | 3 |
+| novelty | random | -0.412 | -0.834 | -0.056 | 0.020 | 24 |
+| novelty | uncertainty | -0.199 | -0.570 | 0.183 | 0.268 | 24 |
+| pattern | random | -0.061 | -0.338 | 0.166 | 0.684 | 24 |
+| pattern | uncertainty | 0.153 | -0.162 | 0.559 | 0.404 | 24 |
 
-Runs: 735. Undefined recovery (excluded): {'chronological main': 205, 'stationary budget': 130, 'stationary delay': 125, 'stationary flip': 65, 'stationary main': 135}.
+Runs: 1335. Undefined recovery (excluded): {'chronological main': 50, 'stationary budget': 50, 'stationary delay': 55, 'stationary flip': 25, 'stationary main': 30}.
 
 ## Recall recovered by setting
 
 | background | grid | strategy | budget | flip_rate | delay_weeks | recall_recovered | recall_policy | injected_recall_policy | phish_labeled |
 |---|---|---|---|---|---|---|---|---|---|
-| chronological | main | mixed | 200 | 0.000 | 4 | -3.533 | 0.760 |  | 82.000 |
-| chronological | main | novelty | 200 | 0.000 | 4 | -6.267 | 0.657 |  | 98.000 |
-| chronological | main | pattern | 200 | 0.000 | 4 | -1.600 | 0.833 |  | 94.000 |
-| chronological | main | random | 200 | 0.000 | 4 | -5.800 | 0.675 |  | 18.000 |
-| chronological | main | uncertainty | 200 | 0.000 | 4 | -5.600 | 0.682 |  | 10.000 |
-| stationary | budget | mixed | 100 | 0.000 | 4 | 0.238 | 0.861 | 1.000 | 48.000 |
-| stationary | budget | mixed | 500 | 0.000 | 4 | -0.616 | 0.823 | 0.995 | 184.500 |
-| stationary | budget | novelty | 100 | 0.000 | 4 | 0.925 | 0.889 | 1.000 | 79.500 |
-| stationary | budget | novelty | 500 | 0.000 | 4 | -0.597 | 0.830 | 0.995 | 199.500 |
-| stationary | budget | pattern | 100 | 0.000 | 4 | -0.611 | 0.829 | 0.997 | 80.000 |
-| stationary | budget | pattern | 500 | 0.000 | 4 | 0.346 | 0.866 | 1.000 | 102.500 |
-| stationary | budget | random | 100 | 0.000 | 4 | -0.102 | 0.843 | 1.000 | 12.500 |
-| stationary | budget | random | 500 | 0.000 | 4 | -0.368 | 0.832 | 0.998 | 45.000 |
-| stationary | budget | uncertainty | 100 | 0.000 | 4 | 1.634 | 0.916 | 1.000 | 14.500 |
-| stationary | budget | uncertainty | 500 | 0.000 | 4 | 0.844 | 0.883 | 1.000 | 154.500 |
-| stationary | delay | mixed | 200 | 0.000 | 2 | 0.665 | 0.885 | 1.000 | 91.000 |
-| stationary | delay | mixed | 200 | 0.000 | 6 | -1.337 | 0.807 | 0.992 | 91.333 |
-| stationary | delay | novelty | 200 | 0.000 | 2 | 1.127 | 0.886 | 1.000 | 155.000 |
-| stationary | delay | novelty | 200 | 0.000 | 6 | -1.327 | 0.790 | 0.989 | 155.667 |
-| stationary | delay | pattern | 200 | 0.000 | 2 | -0.174 | 0.840 | 1.000 | 96.500 |
-| stationary | delay | pattern | 200 | 0.000 | 6 | -1.014 | 0.777 | 0.959 | 114.667 |
-| stationary | delay | random | 200 | 0.000 | 2 | -1.553 | 0.802 | 0.988 | 18.000 |
-| stationary | delay | random | 200 | 0.000 | 6 | 1.282 | 0.899 | 0.999 | 17.000 |
-| stationary | delay | uncertainty | 200 | 0.000 | 2 | 0.266 | 0.857 | 1.000 | 17.500 |
-| stationary | delay | uncertainty | 200 | 0.000 | 6 | -1.255 | 0.784 | 0.959 | 19.667 |
-| stationary | flip | mixed | 200 | 0.100 | 4 | -10.823 | 0.359 | 0.323 | 91.000 |
-| stationary | flip | novelty | 200 | 0.100 | 4 | -5.803 | 0.607 | 0.505 | 155.000 |
-| stationary | flip | pattern | 200 | 0.100 | 4 | -7.531 | 0.514 | 0.483 | 96.500 |
-| stationary | flip | random | 200 | 0.100 | 4 | 0.654 | 0.873 | 0.998 | 18.000 |
-| stationary | flip | uncertainty | 200 | 0.100 | 4 | -0.442 | 0.824 | 0.983 | 17.500 |
-| stationary | main | mixed | 200 | 0.000 | 4 | -1.151 | 0.773 | 0.927 | 88.000 |
-| stationary | main | novelty | 200 | 0.000 | 4 | 0.366 | 0.875 | 0.992 | 154.667 |
-| stationary | main | pattern | 200 | 0.000 | 4 | 0.357 | 0.868 | 0.984 | 89.333 |
-| stationary | main | random | 200 | 0.000 | 4 | 0.947 | 0.899 | 0.994 | 16.000 |
-| stationary | main | uncertainty | 200 | 0.000 | 4 | -0.870 | 0.790 | 0.927 | 16.000 |
+| chronological | main | mixed | 200 | 0.000 | 4 | 0.843 | 0.671 |  | 23.947 |
+| chronological | main | novelty | 200 | 0.000 | 4 | 0.958 | 0.684 |  | 21.342 |
+| chronological | main | pattern | 200 | 0.000 | 4 | 0.928 | 0.686 |  | 13.243 |
+| chronological | main | random | 200 | 0.000 | 4 | 0.957 | 0.682 |  | 1.842 |
+| chronological | main | uncertainty | 200 | 0.000 | 4 | 0.931 | 0.678 |  | 32.171 |
+| stationary | budget | mixed | 100 | 0.000 | 4 | 1.105 | 0.824 | 0.905 | 10.200 |
+| stationary | budget | mixed | 500 | 0.000 | 4 | 0.736 | 0.825 | 0.943 | 53.300 |
+| stationary | budget | novelty | 100 | 0.000 | 4 | 0.596 | 0.786 | 0.870 | 13.100 |
+| stationary | budget | novelty | 500 | 0.000 | 4 | 0.352 | 0.764 | 0.864 | 59.200 |
+| stationary | budget | pattern | 100 | 0.000 | 4 | 0.390 | 0.809 | 0.952 | 58.800 |
+| stationary | budget | pattern | 500 | 0.000 | 4 | 0.670 | 0.828 | 0.988 | 87.800 |
+| stationary | budget | random | 100 | 0.000 | 4 | 0.561 | 0.829 | 0.933 | 0.900 |
+| stationary | budget | random | 500 | 0.000 | 4 | 0.555 | 0.795 | 0.893 | 5.800 |
+| stationary | budget | uncertainty | 100 | 0.000 | 4 | 0.586 | 0.826 | 0.934 | 6.000 |
+| stationary | budget | uncertainty | 500 | 0.000 | 4 | 0.654 | 0.810 | 0.916 | 78.500 |
+| stationary | delay | mixed | 200 | 0.000 | 2 | 0.696 | 0.825 | 0.984 | 19.333 |
+| stationary | delay | mixed | 200 | 0.000 | 6 | 0.564 | 0.799 | 0.870 | 18.400 |
+| stationary | delay | novelty | 200 | 0.000 | 2 | 0.598 | 0.833 | 0.998 | 29.222 |
+| stationary | delay | novelty | 200 | 0.000 | 6 | 0.302 | 0.795 | 0.903 | 29.000 |
+| stationary | delay | pattern | 200 | 0.000 | 2 | 0.520 | 0.838 | 0.996 | 73.778 |
+| stationary | delay | pattern | 200 | 0.000 | 6 | 0.551 | 0.825 | 0.993 | 74.900 |
+| stationary | delay | random | 200 | 0.000 | 2 | 0.501 | 0.824 | 0.994 | 1.444 |
+| stationary | delay | random | 200 | 0.000 | 6 | 0.324 | 0.766 | 0.844 | 1.500 |
+| stationary | delay | uncertainty | 200 | 0.000 | 2 | 0.881 | 0.845 | 0.999 | 13.889 |
+| stationary | delay | uncertainty | 200 | 0.000 | 6 | 0.249 | 0.767 | 0.858 | 13.600 |
+| stationary | flip | mixed | 200 | 0.100 | 4 | 0.312 | 0.776 | 0.868 | 18.900 |
+| stationary | flip | novelty | 200 | 0.100 | 4 | 0.754 | 0.812 | 0.903 | 28.700 |
+| stationary | flip | pattern | 200 | 0.100 | 4 | 0.502 | 0.829 | 0.982 | 74.500 |
+| stationary | flip | random | 200 | 0.100 | 4 | 0.469 | 0.791 | 0.882 | 1.300 |
+| stationary | flip | uncertainty | 200 | 0.100 | 4 | 0.445 | 0.770 | 0.835 | 13.600 |
+| stationary | main | mixed | 200 | 0.000 | 4 | 0.359 | 0.764 | 0.813 | 27.167 |
+| stationary | main | novelty | 200 | 0.000 | 4 | 0.367 | 0.736 | 0.764 | 26.167 |
+| stationary | main | pattern | 200 | 0.000 | 4 | 0.719 | 0.813 | 0.911 | 70.875 |
+| stationary | main | random | 200 | 0.000 | 4 | 0.779 | 0.804 | 0.857 | 2.292 |
+| stationary | main | uncertainty | 200 | 0.000 | 4 | 0.566 | 0.784 | 0.827 | 33.208 |
 
 ## Alongside: recall at a matched 1% FPR
 
@@ -63,15 +63,50 @@ Each retrain also changes the false-alarm rate (it sees eval-domain benign throu
 
 | targeted | versus | mean | ci_lo | ci_hi | p | n_pairs |
 |---|---|---|---|---|---|---|
-| novelty | random |  |  |  |  | 0 |
-| novelty | uncertainty |  |  |  |  | 0 |
-| pattern | random |  |  |  |  | 0 |
-| pattern | uncertainty |  |  |  |  | 0 |
+| novelty | random | -0.032 | -0.122 | 0.042 | 0.516 | 30 |
+| novelty | uncertainty | -0.211 | -0.345 | -0.079 | 0.002 | 30 |
+| pattern | random | 0.146 | 0.059 | 0.243 | 0.002 | 30 |
+| pattern | uncertainty | -0.033 | -0.153 | 0.093 | 0.600 | 30 |
 
-Undefined recovery on this view: {'chronological main': 210, 'stationary budget': 150, 'stationary delay': 150, 'stationary flip': 75, 'stationary main': 150}. It needs at least 100 evaluation benign rows; median per run: {'chronological': 0.0, 'stationary': 0.0}.
+Undefined recovery on this view: {'chronological main': 20, 'stationary budget': 0, 'stationary delay': 5, 'stationary flip': 0, 'stationary main': 0}. It needs at least 100 evaluation benign rows; median per run: {'chronological': 13348.0, 'stationary': 12241.0}.
 
 | background | grid | strategy | budget | flip_rate | delay_weeks | recall_recovered_1fpr | recall_1fpr_policy |
 |---|---|---|---|---|---|---|---|
+| chronological | main | mixed | 200 | 0.000 | 4 | 0.582 | 0.691 |
+| chronological | main | novelty | 200 | 0.000 | 4 | 0.492 | 0.675 |
+| chronological | main | pattern | 200 | 0.000 | 4 | 0.465 | 0.673 |
+| chronological | main | random | 200 | 0.000 | 4 | 0.440 | 0.667 |
+| chronological | main | uncertainty | 200 | 0.000 | 4 | 0.664 | 0.705 |
+| stationary | budget | mixed | 100 | 0.000 | 4 | 0.070 | 0.661 |
+| stationary | budget | mixed | 500 | 0.000 | 4 | 0.421 | 0.730 |
+| stationary | budget | novelty | 100 | 0.000 | 4 | 0.033 | 0.658 |
+| stationary | budget | novelty | 500 | 0.000 | 4 | 0.216 | 0.697 |
+| stationary | budget | pattern | 100 | 0.000 | 4 | 0.242 | 0.713 |
+| stationary | budget | pattern | 500 | 0.000 | 4 | 0.362 | 0.743 |
+| stationary | budget | random | 100 | 0.000 | 4 | 0.001 | 0.655 |
+| stationary | budget | random | 500 | 0.000 | 4 | 0.089 | 0.668 |
+| stationary | budget | uncertainty | 100 | 0.000 | 4 | 0.186 | 0.672 |
+| stationary | budget | uncertainty | 500 | 0.000 | 4 | 0.590 | 0.759 |
+| stationary | delay | mixed | 200 | 0.000 | 2 | 0.302 | 0.729 |
+| stationary | delay | mixed | 200 | 0.000 | 6 | 0.168 | 0.676 |
+| stationary | delay | novelty | 200 | 0.000 | 2 | 0.213 | 0.717 |
+| stationary | delay | novelty | 200 | 0.000 | 6 | 0.092 | 0.674 |
+| stationary | delay | pattern | 200 | 0.000 | 2 | 0.299 | 0.725 |
+| stationary | delay | pattern | 200 | 0.000 | 6 | 0.260 | 0.724 |
+| stationary | delay | random | 200 | 0.000 | 2 | 0.204 | 0.716 |
+| stationary | delay | random | 200 | 0.000 | 6 | -0.035 | 0.642 |
+| stationary | delay | uncertainty | 200 | 0.000 | 2 | 0.428 | 0.748 |
+| stationary | delay | uncertainty | 200 | 0.000 | 6 | 0.252 | 0.683 |
+| stationary | flip | mixed | 200 | 0.100 | 4 | 0.196 | 0.679 |
+| stationary | flip | novelty | 200 | 0.100 | 4 | 0.181 | 0.681 |
+| stationary | flip | pattern | 200 | 0.100 | 4 | 0.234 | 0.715 |
+| stationary | flip | random | 200 | 0.100 | 4 | -0.007 | 0.650 |
+| stationary | flip | uncertainty | 200 | 0.100 | 4 | 0.157 | 0.675 |
+| stationary | main | mixed | 200 | 0.000 | 4 | 0.356 | 0.728 |
+| stationary | main | novelty | 200 | 0.000 | 4 | 0.167 | 0.704 |
+| stationary | main | pattern | 200 | 0.000 | 4 | 0.345 | 0.758 |
+| stationary | main | random | 200 | 0.000 | 4 | 0.199 | 0.712 |
+| stationary | main | uncertainty | 200 | 0.000 | 4 | 0.378 | 0.740 |
 
 ## Reference recalls
 
@@ -79,12 +114,12 @@ No retrain; retrain on supply and canary labels only; oracle. Own threshold, the
 
 | background | grid | delay_weeks | recall_none | recall_supply | recall_oracle | recall_1fpr_none | recall_1fpr_supply | recall_1fpr_oracle |
 |---|---|---|---|---|---|---|---|---|
-| chronological | main | 4 | 0.906 | 0.701 | 0.759 |  |  |  |
-| stationary | budget | 4 | 0.902 | 0.803 | 0.800 |  |  |  |
-| stationary | delay | 2 | 0.902 | 0.830 | 0.795 |  |  |  |
-| stationary | delay | 6 | 0.902 | 0.786 | 0.802 |  |  |  |
-| stationary | flip | 4 | 0.902 | 0.803 | 0.800 |  |  |  |
-| stationary | main | 4 | 0.872 | 0.799 | 0.787 |  |  |  |
+| chronological | main | 4 | 0.465 | 0.670 | 0.705 | 0.562 | 0.669 | 0.760 |
+| stationary | budget | 4 | 0.744 | 0.809 | 0.847 | 0.598 | 0.644 | 0.850 |
+| stationary | delay | 2 | 0.744 | 0.829 | 0.857 | 0.598 | 0.706 | 0.842 |
+| stationary | delay | 6 | 0.744 | 0.780 | 0.863 | 0.598 | 0.639 | 0.851 |
+| stationary | flip | 4 | 0.744 | 0.809 | 0.847 | 0.598 | 0.644 | 0.850 |
+| stationary | main | 4 | 0.661 | 0.781 | 0.838 | 0.609 | 0.697 | 0.864 |
 
 ## Retraining policies (chronological realistic logreg)
 
@@ -92,9 +127,9 @@ Each retrain buys the policy budget of labels and uses the last 8 labeled weeks 
 
 | policy | recall_mean | recall_min | fpr_mean | recall_at_1fpr_mean | benign_per_week | retrains | labels_budget | labels_canary |
 |---|---|---|---|---|---|---|---|---|
-| static | 0.899 | 0.760 | 0.212 | 0.557 | 1174.000 | 0 | 0 | 0 |
-| weekly | 0.751 | 0.340 | 0.014 |  | 3.000 | 87 | 17400 | 5450 |
-| every_4_weeks | 0.750 | 0.540 | 0.008 |  | 4.000 | 22 | 4400 | 5450 |
-| alarm | 0.688 | 0.280 | 0.015 | 0.687 | 2.000 | 14 | 2800 | 5450 |
+| static | 0.482 | 0.189 | 0.011 | 0.469 | 9000.000 | 0 | 0 | 0 |
+| weekly | 0.666 | 0.267 | 0.013 | 0.651 | 4421.000 | 87 | 17400 | 9875 |
+| every_4_weeks | 0.658 | 0.289 | 0.013 | 0.639 | 4354.000 | 22 | 4400 | 9875 |
+| alarm | 0.656 | 0.267 | 0.013 | 0.640 | 4421.000 | 53 | 10600 | 9875 |
 
-Cost check: projected 0.1 h (limit 24 h).
+Cost check: projected 2.4 h (limit 24 h).

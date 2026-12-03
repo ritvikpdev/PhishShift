@@ -1,14 +1,9 @@
 {
   "provenance": {
-    "source": "feasibility",
-    "status": "provisional",
+    "source": "panel",
+    "status": "final",
     "crawls": [
       "CC-MAIN-2024-42",
-      "CC-MAIN-2024-46"
-    ],
-    "n_crawls": 2,
-    "n_crawls_window": 26,
-    "planned_missing": [
       "CC-MAIN-2025-05",
       "CC-MAIN-2025-18",
       "CC-MAIN-2025-30",
@@ -18,14 +13,17 @@
       "CC-MAIN-2026-34",
       "CC-MAIN-2026-47"
     ],
+    "n_crawls": 9,
+    "n_crawls_window": 26,
+    "planned_missing": [],
     "midpoint_span": [
       "2024-10-09",
-      "2024-11-08"
+      "2026-11-12"
     ],
-    "urls": 3805,
-    "domains": 107,
-    "eval_urls": 2365,
-    "train_urls": 1440
+    "urls": 628303,
+    "domains": 1978,
+    "eval_urls": 438288,
+    "train_urls": 190015
   },
   "thresholds": [
     {
@@ -33,70 +31,70 @@
       "model": "logreg",
       "detector": "LF",
       "rule": "cusum",
-      "threshold": 1.5078125,
+      "threshold": 1.75,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 1.8
+      "null_alarms_per_26w_check": 1.1
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:b1",
       "rule": "cusum",
-      "threshold": 2.7265625,
+      "threshold": 1.890625,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 0.3
+      "null_alarms_per_26w_check": 0.9
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:b2",
       "rule": "cusum",
-      "threshold": 4.4140625,
+      "threshold": 2.0078125,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 0.1
+      "null_alarms_per_26w_check": 1.6
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:b3",
       "rule": "cusum",
-      "threshold": 2.2734375,
+      "threshold": 3.859375,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 1.0
+      "null_alarms_per_26w_check": 0.2
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:s1",
       "rule": "cusum",
-      "threshold": 3.9296875,
+      "threshold": 1.59375,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 1.2
+      "null_alarms_per_26w_check": 2.5
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:s2",
       "rule": "cusum",
-      "threshold": 2.0546875,
-      "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 1.3
+      "threshold": NaN,
+      "null_alarms_per_26w_calib": 0.0,
+      "null_alarms_per_26w_check": 0.0
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "baseline:s3",
       "rule": "cusum",
-      "threshold": 2.9296875,
+      "threshold": 2.578125,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 0.4
+      "null_alarms_per_26w_check": 0.3
     },
     {
       "mode": "realistic",
       "model": "logreg",
       "detector": "FUSED:LF",
       "rule": "cusum",
-      "threshold": 2.0546875,
+      "threshold": 2.890625,
       "null_alarms_per_26w_calib": 0.5,
       "null_alarms_per_26w_check": NaN
     },
@@ -105,7 +103,7 @@
       "model": "logreg",
       "detector": "FUSED:canary",
       "rule": "cusum",
-      "threshold": 2.8671875,
+      "threshold": 4.0,
       "null_alarms_per_26w_calib": 0.5,
       "null_alarms_per_26w_check": NaN
     },
@@ -116,28 +114,28 @@
       "rule": "cusum (LF or canary)",
       "threshold": NaN,
       "null_alarms_per_26w_calib": 1.0,
-      "null_alarms_per_26w_check": 1.5
+      "null_alarms_per_26w_check": 0.8
     }
   ],
   "real_drift_alarms": {
-    "LF": 14,
-    "LF+E1": 0,
-    "baseline:b1": 38,
-    "baseline:b2": 1,
-    "baseline:b3": 12,
-    "baseline:s1": 4,
+    "LF": 54,
+    "LF+E1": 22,
+    "baseline:b1": 0,
+    "baseline:b2": 77,
+    "baseline:b3": 63,
+    "baseline:s1": 86,
     "baseline:s2": 0,
-    "baseline:s3": 12
+    "baseline:s3": 68
   },
   "first_alarm_week": {
-    "LF": 202515,
-    "LF+E1": null,
-    "baseline:b1": 202519,
-    "baseline:b2": 202523,
-    "baseline:b3": 202513,
-    "baseline:s1": 202523,
+    "LF": 202514,
+    "LF+E1": 202538,
+    "baseline:b1": null,
+    "baseline:b2": 202511,
+    "baseline:b3": 202517,
+    "baseline:s1": 202511,
     "baseline:s2": null,
-    "baseline:s3": 202523
+    "baseline:s3": 202512
   },
   "cap": 1
 }

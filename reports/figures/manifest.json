@@ -1,82 +1,82 @@
 {
-  "created_utc": "2026-12-01T08:32:23Z",
-  "commit": "498014102413b38bbd2c26de61444e643569e0c6-dirty",
-  "benign_status": "provisional",
-  "benign_source": "feasibility",
-  "frozen": false,
+  "created_utc": "2026-12-03T22:55:24Z",
+  "commit": "6a84d4ab8148a09192486a1717bf923c05f8bc7e-dirty",
+  "benign_status": "final",
+  "benign_source": "panel",
+  "frozen": true,
   "files": [
     {
       "path": "reports/figures/decay_curve.png",
-      "sha256": "6e293e59f959b42cd71e763a28c6ebeb2b256942b3cb5b57300dfefb45d79a7e",
-      "bytes": 169681,
+      "sha256": "7c4103c871b4ae2653134acb59b9728c711cf4476f45679884de79597300a75a",
+      "bytes": 199747,
       "inputs": [
         {
           "path": "data/processed/results/weekly_metrics.parquet",
-          "sha256": "d9ef6e1e53a38292ddb30b1ccc6f80bc8f3315f98a9327a9d8c12e2f2cce9397",
-          "bytes": 20173
+          "sha256": "cf50b0a639fbe462e032e5e0c3534304bfc8c1c12c5205319ee6e842ce11aee5",
+          "bytes": 21607
         }
       ]
     },
     {
       "path": "reports/figures/power_by_rate.png",
-      "sha256": "f9bfde04a4c955e22c5eef0a6812456a1169557af6cfb950f02deff144846fe7",
-      "bytes": 135993,
+      "sha256": "8b94760ba38eaebe72fa7b3f0e32bbea719d49980234931400cb8821b5c77a74",
+      "bytes": 101547,
       "inputs": [
         {
           "path": "data/processed/results/injection_results.parquet",
-          "sha256": "8032305c374eeef0a97e9d403858f314802bad678bad086147bdfd347586d725",
-          "bytes": 14665
+          "sha256": "83a8676cfcb8df5901d5e28eac9f25990f010b6a0705370868b6b9ccc1b57877",
+          "bytes": 13461
         }
       ]
     },
     {
       "path": "reports/figures/real_drift_timeline.png",
-      "sha256": "722091e87df00e1de03bf557b5cc4ac2350ab12fd144b6cf818c2da120d32749",
-      "bytes": 132970,
+      "sha256": "f941f7768ab4e0bb7476ce02c7a9056f47df47299cdb59db55d2fcbac57efdc5",
+      "bytes": 163522,
       "inputs": [
         {
           "path": "data/processed/results/radar_signals.parquet",
-          "sha256": "433808bc597aad2d944bd057764493e2661b520a3a97fa73a48c72525c89822d",
-          "bytes": 40334
+          "sha256": "99cf6925169f27ebca6af512b72215878e4fff70da07d2b436ecdad347f6fee8",
+          "bytes": 43008
         },
         {
           "path": "data/processed/results/thresholds.parquet",
-          "sha256": "55da3596ea551defe553dc7057a857cff7960256edb01b88ac6bb2f4bdbc3d42",
-          "bytes": 5421
+          "sha256": "c9c039c4e31a56e78bffb457667439eb6514c458507d534d8c9717d1d53f650f",
+          "bytes": 5396
         },
         {
           "path": "data/processed/results/weekly_metrics.parquet",
-          "sha256": "d9ef6e1e53a38292ddb30b1ccc6f80bc8f3315f98a9327a9d8c12e2f2cce9397",
-          "bytes": 20173
+          "sha256": "cf50b0a639fbe462e032e5e0c3534304bfc8c1c12c5205319ee6e842ce11aee5",
+          "bytes": 21607
         }
       ]
     },
     {
       "path": "reports/figures/h2_delays.png",
-      "sha256": "f85ceec1cbc4baded024467bb6db28367d039172abe7761dc35c4976a31b0e30",
-      "bytes": 69765,
+      "sha256": "15c70f0f36249c947e49ea49046248e81d597a77d9f29048e0acc21b92be3918",
+      "bytes": 62807,
       "inputs": [
         {
           "path": "data/processed/results/hypothesis_h2.json",
-          "sha256": "6526877251c6512cf9f6be55972f3c7fb716aeee7e1d75abafffe6df4f2b19a8",
-          "bytes": 2647
+          "sha256": "7e288fe7016a01615d87ecb15a4059960cbdf247ce524c7afcd2897801f6cad0",
+          "bytes": 2937
         },
         {
           "path": "data/processed/results/hypothesis_h2_confirm.json",
-          "sha256": "efdca1b1a7cf8be6b8c28869987df9e3c570a10c43eede6a2d8bc1b2950aeca3",
-          "bytes": 3416
+          "sha256": "5d71b683e4e18b19dc44821b662dcb3d67d1e5f2e318f4043c863f0c90f7e91c",
+          "bytes": 3517
         }
       ]
     },
     {
       "path": "reports/figures/policies.png",
-      "sha256": "ceb7f23a381c495309d98d0b3e90d26003e934bf67ac0b89407aa7e3a84548cc",
-      "bytes": 179765,
+      "sha256": "fca00ef2ba0392575e18e419adf881767ef4283d0c13ade00c338ba04b08c6e1",
+      "bytes": 183851,
       "inputs": [
         {
           "path": "data/processed/results/policy_results.parquet",
-          "sha256": "b364180f3d082da2d8f4f5fdd8fab03fae830b2a227bad6eb122d9d9fd293354",
-          "bytes": 13894
+          "sha256": "7ec43157f0e4235cc85c8fee781aef9e8c2ee0d3cd28628f2cd3a4a050c1a483",
+          "bytes": 17042
         }
       ]
     }

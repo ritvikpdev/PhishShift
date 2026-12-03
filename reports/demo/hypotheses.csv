@@ -1,22 +1,22 @@
 Hypothesis,Measure,Result,Verdict,Note
-H1,validation recall minus last-13-week recall,0.088 (95% CI 0.045 to 0.129),supported,primary run realistic logreg
-H1 (replication),"same, Phishing.Database usable weeks",0.049 (95% CI -0.034 to 0.127),not supported,41 usable weeks
-H1 (sensitivity: huggingface benign),"same, static-set benign",0.007 (95% CI -0.034 to 0.049),not supported,
+H1,validation recall minus last-13-week recall,0.336 (95% CI 0.273 to 0.403),supported,primary run realistic logreg
+H1 (replication),"same, Phishing.Database usable weeks",0.290 (95% CI 0.207 to 0.361),supported,41 usable weeks
+H1 (sensitivity: huggingface benign),"same, static-set benign",0.017 (95% CI -0.020 to 0.046),not supported,
 H1 (sensitivity: uci benign),"same, static-set benign",-,skipped,"skipped: 0 of 134,849 benign URLs are in scope (all root-only)"
-H2,B1 minus LF censored delay (weeks),2.008 (95% CI 0.689 to 3.223),supported,Holm p 0.012
-H2,B2 minus LF censored delay (weeks),2.596 (95% CI 1.427 to 3.703),supported,Holm p 0.012
-H2,B3 minus LF censored delay (weeks),-0.679 (95% CI -1.561 to 0.102),not supported,Holm p 0.200
-H2,S1 minus LF censored delay (weeks),2.308 (95% CI 1.702 to 2.954),supported,Holm p 0.012
-H2,S2 minus LF censored delay (weeks),2.479 (95% CI 1.148 to 3.579),supported,Holm p 0.012
-H2,S3 minus LF censored delay (weeks),1.042 (95% CI -0.346 to 2.290),not supported,Holm p 0.200
-H2 (all baselines),LF faster than every baseline,-,not supported,240 injected runs
-H2 (confirm: stationary dev logreg 5%),B3 minus LF censored delay (weeks),1.000 (95% CI -0.033 to 2.367),not supported,30 pairs
-H2 (confirm: stationary realistic hgb 10%),B3 minus LF censored delay (weeks),-1.433 (95% CI -2.887 to -0.200),not supported,30 pairs
-H2 (confirm: chronological realistic logreg 10%),B3 minus LF censored delay (weeks),0.567 (95% CI -0.700 to 2.484),not supported,30 pairs
-H3,LF minus FUSED censored delay on slow drift (weeks),-0.867 (95% CI -2.133 to 1.400),not supported,checks: fused faster on slow: no; fused within cap on check seeds: no; fused no more alarms than lf on benign shift: yes
-H4 (themes),share of step runs (rate >= 10%) whose family a theme recovers,53%,not supported,target 0.8; 90 runs
-H4 (budget),novelty minus random recall recovered,-0.581 (95% CI -0.813 to -0.119),too few runs to judge (3 pairs),3 pairs
-H4 (budget),novelty minus uncertainty recall recovered,1.236 (95% CI 0.871 to 1.418),too few runs to judge (3 pairs),3 pairs
-H4 (budget),pattern minus random recall recovered,-0.590 (95% CI -0.693 to -0.386),too few runs to judge (3 pairs),3 pairs
-H4 (budget),pattern minus uncertainty recall recovered,1.227 (95% CI 0.604 to 1.538),too few runs to judge (3 pairs),3 pairs
-"H4 (budget, overall)",novelty or pattern beats random and uncertainty,-,not supported,recovery undefined in 660 of 735 runs
+H2,B1 minus LF censored delay (weeks),0.721 (95% CI -0.348 to 1.718),not supported,Holm p 0.400
+H2,B2 minus LF censored delay (weeks),1.858 (95% CI 0.964 to 2.844),supported,Holm p 0.012
+H2,B3 minus LF censored delay (weeks),0.471 (95% CI -0.377 to 1.379),not supported,Holm p 0.400
+H2,S1 minus LF censored delay (weeks),0.617 (95% CI -0.142 to 1.338),not supported,Holm p 0.348
+H2,S2 minus LF censored delay (weeks),2.429 (95% CI 1.647 to 3.217),not supported,Holm p 0.012; not computable (constant on the null): excluded
+H2,S3 minus LF censored delay (weeks),2.200 (95% CI 1.348 to 3.090),supported,Holm p 0.012
+H2 (all baselines),LF faster than every computable baseline,-,not supported,240 injected runs; excluded (constant on the null): S2
+H2 (confirm: stationary dev logreg 5%),B3 minus LF censored delay (weeks),0.233 (95% CI -1.467 to 1.933),not supported,30 pairs
+H2 (confirm: stationary realistic hgb 10%),B3 minus LF censored delay (weeks),0.067 (95% CI -1.200 to 1.400),not supported,30 pairs
+H2 (confirm: chronological realistic logreg 10%),B3 minus LF censored delay (weeks),2.833 (95% CI 0.733 to 4.727),supported,30 pairs
+H3,LF minus FUSED censored delay on slow drift (weeks),-0.533 (95% CI -4.267 to 3.267),not supported,checks: fused faster on slow: no; fused within cap on check seeds: yes; fused no more alarms than lf on benign shift: yes
+H4 (themes),share of step runs (rate >= 10%) whose family a theme recovers,34%,not supported,target 0.8; 90 runs
+H4 (budget),novelty minus random recall recovered,-0.412 (95% CI -0.834 to -0.056),not supported,24 pairs
+H4 (budget),novelty minus uncertainty recall recovered,-0.199 (95% CI -0.570 to 0.183),not supported,24 pairs
+H4 (budget),pattern minus random recall recovered,-0.061 (95% CI -0.338 to 0.166),not supported,24 pairs
+H4 (budget),pattern minus uncertainty recall recovered,0.153 (95% CI -0.162 to 0.559),not supported,24 pairs
+"H4 (budget, overall)",novelty or pattern beats random and uncertainty,-,not supported,recovery undefined in 210 of 1335 runs

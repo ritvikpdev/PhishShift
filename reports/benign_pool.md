@@ -1,34 +1,41 @@
 # Step 4: benign pool and static-set labels
 
-Benign data: **provisional** (source `feasibility`, 2 of 26 crawls; planned crawls still missing: 8). Provisional numbers are not findings.
+Benign data: **final** (source `panel`, 9 of 26 crawls; planned crawls still missing: 0). Provisional numbers are not findings.
 
 ## Pool
 
 | crawl_id | crawl_midpoint | urls | domains |
 |---|---|---|---|
-| CC-MAIN-2024-42 | 2024-10-09 | 1896 | 101 |
-| CC-MAIN-2024-46 | 2024-11-08 | 1909 | 105 |
+| CC-MAIN-2024-42 | 2024-10-09 | 77844 | 1978 |
+| CC-MAIN-2025-05 | 2025-01-19 | 76785 | 1869 |
+| CC-MAIN-2025-18 | 2025-04-24 | 74484 | 1822 |
+| CC-MAIN-2025-30 | 2025-07-14 | 71557 | 1769 |
+| CC-MAIN-2025-43 | 2025-10-12 | 71028 | 1760 |
+| CC-MAIN-2026-08 | 2026-02-13 | 66652 | 1679 |
+| CC-MAIN-2026-21 | 2026-05-15 | 64039 | 1607 |
+| CC-MAIN-2026-34 | 2026-08-13 | 63235 | 1580 |
+| CC-MAIN-2026-47 | 2026-11-12 | 62679 | 1560 |
 
 | bucket | urls | domains |
 |---|---|---|
-| 1-1000 | 1047 | 29 |
-| 100001-1000000 | 902 | 25 |
-| 10001-100000 | 942 | 28 |
-| 1001-10000 | 914 | 25 |
+| 1-1000 | 188885 | 528 |
+| 100001-1000000 | 108326 | 426 |
+| 10001-100000 | 153010 | 497 |
+| 1001-10000 | 178082 | 527 |
 
 | benign_group | urls | domains |
 |---|---|---|
-| eval | 2365 | 67 |
-| train | 1440 | 40 |
+| eval | 438288 | 1380 |
+| train | 190015 | 598 |
 
 ## Projected reuse (cap 3.0)
 
 | mode | background | phish_per_week | benign_per_week | reuse |
 |---|---|---|---|---|
-| realistic | stationary | 200 | 20000 | 321.35 |
-| realistic | chronological | 100 | 10000 | 829.15 |
-| dev | stationary | 1500 | 7500 | 120.51 |
-| dev | chronological | 1500 | 7500 | 621.86 |
+| realistic | stationary | 200 | 20000 | 1.73 |
+| realistic | chronological | 90 | 9000 | 2.98 |
+| dev | stationary | 1500 | 7500 | 1.00 |
+| dev | chronological | 1500 | 7500 | 2.48 |
 
 Reuse = benign draws / distinct eval-group URLs available (design 2.4). The measured values come with the streams in step 5.
 

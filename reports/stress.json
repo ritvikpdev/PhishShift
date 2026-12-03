@@ -1,14 +1,9 @@
 {
   "provenance": {
-    "source": "feasibility",
-    "status": "provisional",
+    "source": "panel",
+    "status": "final",
     "crawls": [
       "CC-MAIN-2024-42",
-      "CC-MAIN-2024-46"
-    ],
-    "n_crawls": 2,
-    "n_crawls_window": 26,
-    "planned_missing": [
       "CC-MAIN-2025-05",
       "CC-MAIN-2025-18",
       "CC-MAIN-2025-30",
@@ -18,14 +13,17 @@
       "CC-MAIN-2026-34",
       "CC-MAIN-2026-47"
     ],
+    "n_crawls": 9,
+    "n_crawls_window": 26,
+    "planned_missing": [],
     "midpoint_span": [
       "2024-10-09",
-      "2024-11-08"
+      "2026-11-12"
     ],
-    "urls": 3805,
-    "domains": 107,
-    "eval_urls": 2365,
-    "train_urls": 1440
+    "urls": 628303,
+    "domains": 1978,
+    "eval_urls": 438288,
+    "train_urls": 190015
   },
   "best_baseline": "baseline:b3",
   "families": [
@@ -36,13 +34,13 @@
     5
   ],
   "fused_vs_lf_slow": {
-    "mean": -0.8666666666666667,
-    "ci_lo": -2.1333333333333333,
-    "ci_hi": 1.4,
-    "p": 0.628,
+    "mean": -0.5333333333333333,
+    "ci_lo": -4.266666666666667,
+    "ci_hi": 3.2666666666666666,
+    "p": 0.776,
     "n_pairs": 15
   },
-  "fused_null_check_rate": 1.5,
+  "fused_null_check_rate": 0.8,
   "benign_alarm_rate": {
     "FUSED": 1.0,
     "LF": 1.0,
@@ -50,7 +48,7 @@
   },
   "checks": {
     "fused_faster_on_slow": false,
-    "fused_within_cap_on_check_seeds": false,
+    "fused_within_cap_on_check_seeds": true,
     "fused_no_more_alarms_than_lf_on_benign_shift": true
   },
   "h3_supported": false,

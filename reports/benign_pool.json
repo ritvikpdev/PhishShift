@@ -1,14 +1,9 @@
 {
   "provenance": {
-    "source": "feasibility",
-    "status": "provisional",
+    "source": "panel",
+    "status": "final",
     "crawls": [
       "CC-MAIN-2024-42",
-      "CC-MAIN-2024-46"
-    ],
-    "n_crawls": 2,
-    "n_crawls_window": 26,
-    "planned_missing": [
       "CC-MAIN-2025-05",
       "CC-MAIN-2025-18",
       "CC-MAIN-2025-30",
@@ -18,14 +13,17 @@
       "CC-MAIN-2026-34",
       "CC-MAIN-2026-47"
     ],
+    "n_crawls": 9,
+    "n_crawls_window": 26,
+    "planned_missing": [],
     "midpoint_span": [
       "2024-10-09",
-      "2024-11-08"
+      "2026-11-12"
     ],
-    "urls": 3805,
-    "domains": 107,
-    "eval_urls": 2365,
-    "train_urls": 1440
+    "urls": 628303,
+    "domains": 1978,
+    "eval_urls": 438288,
+    "train_urls": 190015
   },
   "max_reuse": 3.0,
   "top": 1000,
@@ -35,28 +33,28 @@
       "background": "stationary",
       "phish_per_week": 200,
       "benign_per_week": 20000,
-      "reuse": 321.35
+      "reuse": 1.73
     },
     {
       "mode": "realistic",
       "background": "chronological",
-      "phish_per_week": 100,
-      "benign_per_week": 10000,
-      "reuse": 829.15
+      "phish_per_week": 90,
+      "benign_per_week": 9000,
+      "reuse": 2.98
     },
     {
       "mode": "dev",
       "background": "stationary",
       "phish_per_week": 1500,
       "benign_per_week": 7500,
-      "reuse": 120.51
+      "reuse": 1.0
     },
     {
       "mode": "dev",
       "background": "chronological",
       "phish_per_week": 1500,
       "benign_per_week": 7500,
-      "reuse": 621.86
+      "reuse": 2.48
     }
   ],
   "static": [
@@ -118,48 +116,90 @@
       {
         "crawl_id": "CC-MAIN-2024-42",
         "crawl_midpoint": "2024-10-09",
-        "urls": 1896,
-        "domains": 101
+        "urls": 77844,
+        "domains": 1978
       },
       {
-        "crawl_id": "CC-MAIN-2024-46",
-        "crawl_midpoint": "2024-11-08",
-        "urls": 1909,
-        "domains": 105
+        "crawl_id": "CC-MAIN-2025-05",
+        "crawl_midpoint": "2025-01-19",
+        "urls": 76785,
+        "domains": 1869
+      },
+      {
+        "crawl_id": "CC-MAIN-2025-18",
+        "crawl_midpoint": "2025-04-24",
+        "urls": 74484,
+        "domains": 1822
+      },
+      {
+        "crawl_id": "CC-MAIN-2025-30",
+        "crawl_midpoint": "2025-07-14",
+        "urls": 71557,
+        "domains": 1769
+      },
+      {
+        "crawl_id": "CC-MAIN-2025-43",
+        "crawl_midpoint": "2025-10-12",
+        "urls": 71028,
+        "domains": 1760
+      },
+      {
+        "crawl_id": "CC-MAIN-2026-08",
+        "crawl_midpoint": "2026-02-13",
+        "urls": 66652,
+        "domains": 1679
+      },
+      {
+        "crawl_id": "CC-MAIN-2026-21",
+        "crawl_midpoint": "2026-05-15",
+        "urls": 64039,
+        "domains": 1607
+      },
+      {
+        "crawl_id": "CC-MAIN-2026-34",
+        "crawl_midpoint": "2026-08-13",
+        "urls": 63235,
+        "domains": 1580
+      },
+      {
+        "crawl_id": "CC-MAIN-2026-47",
+        "crawl_midpoint": "2026-11-12",
+        "urls": 62679,
+        "domains": 1560
       }
     ],
     "bucket": [
       {
         "bucket": "1-1000",
-        "urls": 1047,
-        "domains": 29
+        "urls": 188885,
+        "domains": 528
       },
       {
         "bucket": "100001-1000000",
-        "urls": 902,
-        "domains": 25
+        "urls": 108326,
+        "domains": 426
       },
       {
         "bucket": "10001-100000",
-        "urls": 942,
-        "domains": 28
+        "urls": 153010,
+        "domains": 497
       },
       {
         "bucket": "1001-10000",
-        "urls": 914,
-        "domains": 25
+        "urls": 178082,
+        "domains": 527
       }
     ],
     "group": [
       {
         "benign_group": "eval",
-        "urls": 2365,
-        "domains": 67
+        "urls": 438288,
+        "domains": 1380
       },
       {
         "benign_group": "train",
-        "urls": 1440,
-        "domains": 40
+        "urls": 190015,
+        "domains": 598
       }
     ]
   }

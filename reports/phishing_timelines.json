@@ -88,15 +88,15 @@
         "share": 0.00021039959944177525
       },
       {
-        "campaign": 74741,
-        "size": 76,
-        "weeks_spanned": 2,
-        "share": 0.00020240974123512554
-      },
-      {
         "campaign": 80693,
         "size": 76,
         "weeks_spanned": 19,
+        "share": 0.00020240974123512554
+      },
+      {
+        "campaign": 74741,
+        "size": 76,
+        "weeks_spanned": 2,
         "share": 0.00020240974123512554
       },
       {
@@ -153,7 +153,7 @@
   "needs": {
     "needs": {
       "realistic (stationary H2)": 200,
-      "realistic chronological": 100,
+      "realistic chronological": 90,
       "dev": 1500
     },
     "weeks_short": {

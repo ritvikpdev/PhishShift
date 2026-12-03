@@ -30,7 +30,7 @@ Per study week: min 617, 10th percentile 2552, median 3198, 90th percentile 5126
 | Mode | Phishing per week | Weeks short |
 |---|---|---|
 | realistic (stationary H2) | 200 | 0 of 107 |
-| realistic chronological | 100 | 0 of 107 |
+| realistic chronological | 90 | 0 of 107 |
 | dev | 1500 | 2 of 107 |
 
 Median URLs per week by year: 2024: 5,422, 2025: 3,134, 2026: 2,904.

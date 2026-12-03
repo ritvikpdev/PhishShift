@@ -253,6 +253,11 @@ the earlier draft and why.
 - 2026-12-03 step 4 on 9 crawls stopped: realistic chronological reuse 3.31 at 100 phishing a week
   (cap 3.0; 3.24 without pruning; stationary 1.73). Fix from 2.4 (fewer benign per week, user
   decision): `chronological_phish_per_week` 100 -> 90 (9,000 benign, still 1:100), reuse 2.98.
+- 2026-12-03 final results on all 9 crawls (benign final; `make timelines warehouse families benign
+  freeze`, 6 h 47 min, exit 0). H1 supported (0.336, CI 0.273 to 0.403; replication 0.290). H2 not
+  supported: LF faster than B2 and S3 only (B1, B3, S1 CIs cross 0; S2 excluded). H3 not supported
+  (-0.53 weeks). H4 not supported: theme recovery 34% (target 80%); novelty minus random -0.41
+  (CI -0.83 to -0.06). Retraining policies lift recall from 0.48 (static) to 0.66 at FPR 0.013.
 
 ---
 
