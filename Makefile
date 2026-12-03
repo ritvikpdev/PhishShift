@@ -1,8 +1,17 @@
 # PhishShift build. Targets declare their file dependencies so a change reruns only what depends on it.
-PYTHON ?= python3.15
+# Windows: run make from Git Bash; a Windows venv keeps its programs in Scripts/, not bin/.
 VENV   := .venv
-PY     := $(VENV)/bin/python
-RUFF   := $(VENV)/bin/ruff
+ifeq ($(OS),Windows_NT)
+PYTHON ?= py -3.15
+BIN    := $(VENV)/Scripts
+EXE    := .exe
+else
+PYTHON ?= python3.15
+BIN    := $(VENV)/bin
+EXE    :=
+endif
+PY     := $(BIN)/python$(EXE)
+RUFF   := $(BIN)/ruff$(EXE)
 SRC    := $(wildcard src/*.py)
 
 .PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck-pptx
@@ -14,7 +23,7 @@ $(VENV)/.installed: requirements.txt
 	$(PYTHON) -m venv $(VENV)
 	$(PY) -m pip install --quiet --upgrade pip
 	$(PY) -m pip install --quiet -r requirements.txt
-	touch $@
+	$(PY) -c "import pathlib, sys; pathlib.Path(sys.argv[1]).touch()" $@
 
 venv: $(VENV)/.installed  ## Create .venv and install pinned requirements
 
@@ -132,7 +141,7 @@ reports/demo/manifest.json: scripts/run_16_freeze.py src/freeze.py reports/confi
 
 freeze: reports/demo/manifest.json  ## Step 16: freeze figures (manifest) and build the demo bundle
 demo: $(VENV)/.installed  ## Step 16: open the demo (offline, reads reports/demo/ only)
-	$(VENV)/bin/streamlit run app/streamlit_app.py
+	$(BIN)/streamlit$(EXE) run app/streamlit_app.py
 
 # Presentation (docs/presentation/): PNG charts, and the PowerPoint deck rebuilt from the results
 deck-figures: | $(VENV)/.installed  ## Deck charts as PNG (docs/presentation/figures/), e.g. for the paper

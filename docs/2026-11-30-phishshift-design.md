@@ -240,6 +240,10 @@ the earlier draft and why.
 - 2026-12-02 hand-off: `benign.source` set to `panel` for the remaining runs (results stay
   provisional until all 9 planned crawls are in). Presentation draft `docs/presentation/PhishShift_draft.pptx`
   (`make deck-pptx`, `make deck-figures`); presenters' guide `docs/HANDOFF.md`.
+- 2026-12-03 Windows: the pipeline runs natively on Windows 11 (Python 3.15.2 and GNU make 4.4.1
+  from winget, make run from Git Bash). The Makefile picks `.venv/Scripts` or `.venv/bin`; the venv
+  stamp no longer needs `touch`; `runtime.peak_rss_mb` reads the peak working set on Windows (was
+  NaN). 389 tests pass on Windows.
 
 ---
 

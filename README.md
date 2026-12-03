@@ -12,7 +12,9 @@ standard baselines at the same false-alarm rate?
 
 ## Setup
 
-Python 3.15 and git. Everything runs through `make`:
+Python 3.15 and git. Everything runs through `make`. On Windows (no WSL needed):
+`winget install Python.Python.3.15` and `winget install ezwinports.make`, then run `make` from Git
+Bash; the Makefile finds the venv's programs in `.venv/Scripts/`.
 
 | Command | What it does |
 |---|---|

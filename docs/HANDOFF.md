@@ -38,7 +38,7 @@ do not change, only the numbers.
 
 ## 3. Set up (once, about 15 minutes)
 
-Needs Python 3.15, git, `make` (Mac or Linux; on Windows use WSL), **16 GB of RAM or more** (24 GB
+Needs Python 3.15, git, `make` (Mac or Linux; on Windows see README "Setup"), **16 GB of RAM or more** (24 GB
 measured comfortable) and about 5 GB of disk.
 
 ```bash

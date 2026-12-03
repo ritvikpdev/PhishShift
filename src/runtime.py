@@ -16,14 +16,48 @@ log = get_logger("runtime")
 
 def peak_rss_mb() -> float:
     """Peak resident memory of this process so far (ru_maxrss is bytes on macOS, KiB on Linux;
-    NaN on Windows, which has no `resource` module)."""
-    try:
-        import resource
-    except ImportError:
-        return float("nan")
+    the peak working set on Windows, which has no `resource` module)."""
+    if sys.platform == "win32":
+        return _peak_working_set_mb()
+    import resource
+
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     scale = 1 if sys.platform == "darwin" else 1024
     return peak * scale / 2**20
+
+
+def _peak_working_set_mb() -> float:
+    """Windows peak working set (GetProcessMemoryInfo, standard library ctypes); NaN on failure."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.K32GetProcessMemoryInfo.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(Counters),
+        wintypes.DWORD,
+    ]
+    kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+    counters = Counters(cb=ctypes.sizeof(Counters))
+    ok = kernel32.K32GetProcessMemoryInfo(
+        kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+    )
+    return counters.PeakWorkingSetSize / 2**20 if ok else float("nan")
 
 
 @contextmanager
