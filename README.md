@@ -181,6 +181,10 @@ Aug 2026); results become final once all 9 are in. Priority: H1 + H2 final; then
   (B1: 0). The benign web drifts across crawls and the CUSUM re-fires every week once z stays above
   k + h. Kept as designed (user, 2026-12-02); step 13 runs its alarm experiments in parallel
   (`compute.alarm_jobs`).
+- **CC-MAIN-2026-08 was fetched without pruning** (part 3 machine): it holds 111 domains (1,552
+  URLs) not found in the first crawl, and in no other crawl. `load_benign_pool` now applies
+  `prune_unfound` on load (domains found in the first crawl only), so every machine gets the same
+  1,978-domain panel. Decided 2026-12-03 (user).
 - Signatures: `build_stream` and `build_stationary_run` take `cfg`; `emerging_patterns` takes
   `max_len`; `engineered` takes `keywords`. Registered domains use `tldextract` with its bundled,
   offline suffix list.

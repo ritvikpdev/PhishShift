@@ -13,7 +13,7 @@ Rubric: Presentation 15, Methodology 15, Creativity 5; Paper 15, Methodology 10,
 
 | Piece | State |
 |---|---|
-| Code | Steps 0 to 14 and 16 built, tested (389 tests) and committed on `build`. Step 15 skipped (optional); step 17 (reproducibility pass) not done. |
+| Code | Steps 0 to 14 and 16 built, tested (390 tests) and committed on `build`. Step 15 skipped (optional); step 17 (reproducibility pass) not done. |
 | Benign data | **6 of 9** Common Crawl snapshots in hand. Missing: `CC-MAIN-2026-34` (part 2 helper, expected about 17:30 UTC on 2 Dec), `CC-MAIN-2026-47` and `CC-MAIN-2026-08` (part 3 helper, status unknown). |
 | Results | Everything in `reports/` and the deck is **provisional** (6 of 9 snapshots, or the older stand-in sample). Results become **final** only when all 9 are in and the pipeline is rerun. |
 | Deck | First draft: [docs/presentation/PhishShift_draft.pptx](presentation/README.md), numbers from the 6-snapshot test run. |
@@ -44,7 +44,7 @@ measured comfortable) and about 5 GB of disk.
 ```bash
 git clone https://github.com/ritvikpdev/PhishShift.git && cd PhishShift
 git checkout build
-make venv && make test          # 389 tests, under a minute
+make venv && make test          # 390 tests, under a minute
 ```
 
 Get **`phishshift-data.tgz`** (about 350 MB) from Ritvik's private folder and unpack it inside the

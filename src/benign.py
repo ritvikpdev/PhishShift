@@ -360,6 +360,8 @@ def load_benign_pool(cfg: dict) -> pd.DataFrame:
     if present.empty:
         raise FileNotFoundError(f"no finished crawl files in {folder}")
     urls = pd.concat([pd.read_parquet(folder / f"{c}.parquet") for c in present["crawl_id"]])
+    if b["source"] == "panel" and b["prune_unfound"]:
+        urls = _prune_to_first_crawl(urls, crawls["crawl_id"].iloc[0])
     out = urls.merge(panel[["domain", "bucket", "benign_group"]], on="domain", how="inner").merge(
         present[["crawl_id", "midpoint"]].rename(columns={"midpoint": "crawl_midpoint"}),
         on="crawl_id",
@@ -373,6 +375,28 @@ def load_benign_pool(cfg: dict) -> pd.DataFrame:
         len(crawls),
     )
     return out[BENIGN_COLUMNS].reset_index(drop=True)
+
+
+def _prune_to_first_crawl(urls: pd.DataFrame, first: str) -> pd.DataFrame:
+    """Keep domains found in the first fetched crawl (the window's oldest; `spread_order` starts
+    there), as `fetch_pool` does with `prune_unfound`. Applied on load too, so a crawl fetched
+    without pruning on another machine gives the same panel."""
+    found = urls.loc[urls["crawl_id"] == first, "domain"].unique()
+    if len(found) == 0:
+        log.warning("prune_unfound: first crawl %s not present, nothing pruned", first)
+        return urls
+    keep = urls["domain"].isin(found)
+    dropped = urls[~keep]
+    for crawl, part in dropped.groupby("crawl_id"):
+        log.info(
+            "prune_unfound: %s dropped %d URLs of %d domains not found in %s",
+            crawl,
+            len(part),
+            part["domain"].nunique(),
+            first,
+        )
+    log.info("prune_unfound: kept %d of %d URLs", int(keep.sum()), len(urls))
+    return urls[keep]
 
 
 def benign_provenance(pool: pd.DataFrame, cfg: dict) -> dict:

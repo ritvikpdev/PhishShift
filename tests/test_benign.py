@@ -284,6 +284,7 @@ def _source_fixture(cfg, monkeypatch, tmp_path):
         rank_buckets=[20, 40],
         train_domain_share=0.25,
         planned_crawls=3,
+        prune_unfound=True,
     )
     panel = benign.sample_panel(tranco, 8, [20, 40], cfg["seed"])
     feas = tmp_path / "interim" / "feasibility"
@@ -327,6 +328,24 @@ def test_load_benign_pool_panel_final_only_when_every_crawl_present(cfg, monkeyp
         {"crawl_id": "C2", "domain": panel["domain"], "url": "v" + panel["domain"]}
     ).to_parquet(folder / "C2.parquet")
     assert benign.benign_provenance(benign.load_benign_pool(cfg), cfg)["status"] == "final"
+
+
+def test_load_benign_pool_panel_prunes_domains_not_in_first_crawl(cfg, monkeypatch, tmp_path):
+    panel = _source_fixture(cfg, monkeypatch, tmp_path)
+    cfg["benign"].update(source="panel", prune_unfound=True)
+    folder = tmp_path / "interim" / "benign" / "urls"
+    folder.mkdir(parents=True)
+    panel.assign(benign_group="eval").to_parquet(tmp_path / "interim" / "benign" / "panel.parquet")
+    first, rest = panel["domain"].iloc[:5], panel["domain"]  # C2 also has 3 unpruned domains
+    for crawl, doms in (("C0", first), ("C1", first.iloc[:4]), ("C2", rest)):
+        pd.DataFrame({"crawl_id": crawl, "domain": doms, "url": "u" + doms}).to_parquet(
+            folder / f"{crawl}.parquet"
+        )
+    pool = benign.load_benign_pool(cfg)
+    assert set(pool["domain"]) == set(first)
+    assert pool.groupby("crawl_id").size().to_dict() == {"C0": 5, "C1": 4, "C2": 5}
+    cfg["benign"]["prune_unfound"] = False
+    assert len(benign.load_benign_pool(cfg)) == 5 + 4 + 8
 
 
 def test_unknown_source_raises(cfg, monkeypatch, tmp_path):

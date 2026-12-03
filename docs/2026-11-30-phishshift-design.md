@@ -244,6 +244,10 @@ the earlier draft and why.
   from winget, make run from Git Bash). The Makefile picks `.venv/Scripts` or `.venv/bin`; the venv
   stamp no longer needs `touch`; `runtime.peak_rss_mb` reads the peak working set on Windows (was
   NaN). 389 tests pass on Windows.
+- 2026-12-03 all 9 planned crawls in (part 3 delivered CC-MAIN-2026-08, -34, -47; 0 nulls, 0
+  duplicates, at most 50 URLs per domain). CC-MAIN-2026-08 was fetched without pruning: 111
+  domains (1,552 URLs) not in the first crawl. `load_benign_pool` applies `prune_unfound` on load
+  (user decision): panel 628,303 URLs, 1,978 domains, provenance final. 390 tests.
 
 ---
 
