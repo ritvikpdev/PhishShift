@@ -1,0 +1,26 @@
+# Feedback add-on (2026-12-08): base-model test table and brand-similarity features.
+# Kept apart from config.yaml so the final run's make targets stay up to date; nothing in the final
+# run reads this file. Outputs go to reports/feedback/.
+brand:
+  tranco_csv: data/raw/tranco/tranco_20241014_J9KXY.csv   # the list the benign panel came from
+  top_n: 100          # "top 100" brand list (professor's suggestion)
+  min_len: 4          # shorter labels (e.g. "x", "bing") match too many unrelated strings
+  edit_ratio: 0.2     # look-alike: at most max(1, floor(len(brand) * 0.2)) edits
+  homoglyphs: {"0": o, "1": l, "3": e, "4": a, "5": s, "7": t, "8": b, rn: m, vv: w}
+runs:                 # (mode, model) for the base-model table; brand add-on on the first two
+  - [realistic, logreg]
+  - [realistic, hgb]
+  - [dev, logreg]
+brand_runs: 2
+# Second brand list: commonly impersonated brands (hand-picked, fixed before looking at results;
+# names of 4+ letters that rarely occur inside ordinary words). The Tranco top 100 is mostly
+# infrastructure (akadns, msedge, cdn) and generic words (mail, live, office) and has no PayPal.
+phished_brands: [microsoft, office365, outlook, onedrive, sharepoint, google, gmail, apple, icloud,
+                 amazon, paypal, facebook, instagram, whatsapp, netflix, linkedin, adobe, dropbox,
+                 docusign, wellsfargo, bankofamerica, americanexpress, citibank, usps, fedex,
+                 coinbase, binance, metamask, spotify, yahoo, verizon, xfinity, roblox, discord,
+                 telegram, ebay, walmart]
+slide_examples_per_feature: 3   # phishing hits per feature, off shared hosts, phished-brand list
+bootstrap_n: 1000     # paired week bootstrap for brand minus base
+examples_per_family: 2   # defanged real phishing URLs per picked family (git-ignored file)
+top_rules: 10            # strongest FP-Growth rules per class shown

@@ -258,6 +258,12 @@ the earlier draft and why.
   supported: LF faster than B2 and S3 only (B1, B3, S1 CIs cross 0; S2 excluded). H3 not supported
   (-0.53 weeks). H4 not supported: theme recovery 34% (target 80%); novelty minus random -0.41
   (CI -0.83 to -0.06). Retraining policies lift recall from 0.48 (static) to 0.66 at FPR 0.013.
+- 2026-12-08 feedback add-on, kept apart from the final run (`config_feedback.yaml`,
+  `src/brand.py`, `scripts/run_feedback.py`, `reports/feedback/`; no final result or make target
+  changes). Base logreg on the 99 test weeks: recall 0.498, precision 0.312, FPR 0.011, ROC-AUC
+  0.924, PR-AUC 0.311. Brand features (brand outside the registered domain, combo, look-alike)
+  fire on 14% of phishing vs 1% of benign, but add no recall: Tranco top-100 names -0.1 pts
+  (CI -0.5 to +0.3); 37 commonly phished brands -4.2 pts (CI -5.5 to -3.2), precision +1.9.
 
 ---
 
