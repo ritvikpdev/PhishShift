@@ -14,7 +14,7 @@ PY     := $(BIN)/python$(EXE)
 RUFF   := $(BIN)/ruff$(EXE)
 SRC    := $(wildcard src/*.py)
 
-.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck-pptx
+.PHONY: help venv test lint format check check-env acquire fetch-benign skeleton timelines benign warehouse models families signals detection grid stress explain action action-cost confirm freeze demo fetch-part fetch-crawls fetch-status deck-figures deck-pptx feedback paper-figures
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -152,6 +152,13 @@ deck-pptx: | $(VENV)/.installed  ## Rebuild docs/presentation/PhishShift_draft.p
 	cd docs/presentation/build && npm install --no-audit --no-fund && \
 	  node build_pptx.js deck_data.json notes.json ../PhishShift_draft.pptx && \
 	  (zip -dq ../PhishShift_draft.pptx '*/' || true)  # folder entries break cloud co-editing
+
+# Add-ons after the final run: read its outputs, change none of them
+feedback: | $(VENV)/.installed  ## Feedback add-on: base model test table, brand features (reports/feedback/)
+	$(PY) -m scripts.run_feedback
+
+paper-figures: | $(VENV)/.installed  ## Paper figures, EDA and results (reports/paper/figures/)
+	$(PY) -m scripts.make_paper_figures
 
 # Benign URL pool for step 4. Long (days, Common Crawl throttles) and resumable: rerun to continue.
 fetch-benign: | $(VENV)/.installed  ## Fetch the benign panel's URLs for every crawl (resumable)
