@@ -1,8 +1,0 @@
-{
-  "benign_status": "final",
-  "runs": 90,
-  "recovery_all": 0.34444444444444444,
-  "recovery_given_alarm": 0.5849056603773585,
-  "target": 0.8,
-  "h4_themes_supported": false
-}

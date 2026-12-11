@@ -69,8 +69,9 @@ Every tunable number and seed is in `config.yaml`.
 ```
 src/        pipeline modules (tested)        scripts/  one entry script per step
 tests/      pytest, synthetic data           app/      Streamlit demo
-config.yaml every setting                    reports/  results, figures, paper
+config.yaml every setting                    reports/  results and figures; written by make, not in git
 docs/       design doc and step notes        data/     git-ignored; restore from data_archive/
+notebooks/  primary/PhishShift_Notebook.ipynb: walkthrough that redraws the paper's figures
 ```
 
 ## Safety
