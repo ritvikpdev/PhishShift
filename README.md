@@ -61,6 +61,14 @@ make freeze        # every step, final figures and the demo bundle (about 7 hour
 make demo          # Streamlit demo, reads reports/demo/ only
 ```
 
+Walk through the results in the notebook (needs `data/` and the `reports/` that `make freeze`
+writes; it runs in about 30 s and redraws the paper's figures):
+
+```bash
+.venv/bin/python -m pip install jupyter      # on Windows: .venv/Scripts/python
+.venv/bin/jupyter notebook notebooks/primary/PhishShift_Notebook.ipynb
+```
+
 `make help` lists every step; each one can also be run on its own (`make models`, `make grid`, ...).
 Every tunable number and seed is in `config.yaml`.
 
