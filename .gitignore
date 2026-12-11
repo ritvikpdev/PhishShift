@@ -1,4 +1,4 @@
-# Data never leaves the machine (CLAUDE.md: never commit URL lists)
+# Data never leaves the machine (never commit URL lists)
 data/
 
 # Environment and caches
@@ -18,3 +18,4 @@ reports/feedback/examples.md
 reports/feedback/slide_examples.json
 reports/feedback/feedback_slide.pptx
 reports/
+CLAUDE.md
