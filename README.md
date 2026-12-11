@@ -40,15 +40,19 @@ make venv          # create .venv and install pinned requirements
 make check         # lint + tests (offline, synthetic data, about 30 s)
 ```
 
-Get the data (it is not in the repository: it holds live phishing URL lists):
+Get the data. The quickest way is the archive in [data_archive/](data_archive/README.md). It is
+the full `data/` folder from the final run, and it holds live phishing URLs:
+
+```bash
+cat data_archive/phishshift-data.tar.xz.part-* | tar -xJf -   # creates data/
+```
+
+Or rebuild it from the sources:
 
 ```bash
 make acquire       # download the sources (about 30 min)
 make fetch-benign  # benign pages from Common Crawl (about 2 days; rerun to resume)
 ```
-
-Or copy a `phishshift-data.tgz` archive from a machine that has the data and unpack it in the
-project folder: `tar -xzf phishshift-data.tgz`.
 
 Run the pipeline and open the demo:
 
@@ -66,7 +70,7 @@ Every tunable number and seed is in `config.yaml`.
 src/        pipeline modules (tested)        scripts/  one entry script per step
 tests/      pytest, synthetic data           app/      Streamlit demo
 config.yaml every setting                    reports/  results, figures, paper
-docs/       design doc and step notes        data/     local only, git-ignored
+docs/       design doc and step notes        data/     git-ignored; restore from data_archive/
 ```
 
 ## Safety
